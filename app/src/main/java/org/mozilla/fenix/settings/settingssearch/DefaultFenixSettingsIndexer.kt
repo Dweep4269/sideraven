@@ -74,12 +74,17 @@ class DefaultFenixSettingsIndexer(
         if (query.isBlank()) return emptyList()
 
         val trimmedQuery = query.trim()
+        val words = trimmedQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
 
         return withContext(Dispatchers.Default) {
             settings
                 .get()
                 .filter { item ->
-                    item.title.contains(trimmedQuery, ignoreCase = true)
+                    // SIDERAVEN-HOOK: every word may match the title or a keyword (ticket 35).
+                    words.all { word ->
+                        item.title.contains(word, ignoreCase = true) ||
+                            item.keywords.any { keyword -> keyword.contains(word, ignoreCase = true) }
+                    }
                 }
                 .distinctBy { it.preferenceKey }
         }

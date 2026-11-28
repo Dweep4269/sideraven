@@ -47,7 +47,9 @@ class TabListDirectionTest {
                             tabs = tabs,
                             mode = SidebarMode.Persistent,
                             inactive = inactive,
-                            look = SidebarLook(tabListDirection = direction),
+                            // The buttons overlay isn't what this test measures; off keeps the list's
+                            // own bottom edge (ticket 42).
+                            look = SidebarLook(tabListDirection = direction, hideButtonsOnScroll = false),
                         ),
                     onIntent = {},
                     modifier = Modifier.height(800.dp),

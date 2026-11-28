@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mozilla.fenix.R
+import pt.dweep.sideraven.settings.RadiusPreference
 import pt.dweep.sideraven.settings.SidebarPreferences
 
 /** The Rounded frame setting. */
@@ -49,5 +50,32 @@ class FrameToggleTest {
             .callChangeListener(false)
 
         assertFalse(store.roundedFrame.value)
+    }
+
+    @Test
+    fun `THEN the corner radius starts at 12, a preset writes it, and it survives Backup`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = InMemorySidebarModeStore()
+        assertEquals(12f, store.frameCornerRadius.value)
+
+        val preference = RadiusPreference(context, 12) { value -> store.frameCornerRadius.set(value.toFloat()) }
+        preference.choose(16)
+        assertEquals(16f, store.frameCornerRadius.value)
+
+        val restored = InMemorySidebarModeStore().apply { importSettings(store.exportSettings()) }
+        assertEquals(16f, restored.frameCornerRadius.value)
+    }
+
+    @Test
+    fun `THEN the radius presets and the slider clamp to 0 to 24`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = InMemorySidebarModeStore()
+        val preference = RadiusPreference(context, 12) { value -> store.frameCornerRadius.set(value.toFloat()) }
+
+        assertEquals(listOf(0, 8, 12, 16, 24), RadiusPreference.RADIUS_PRESETS)
+        preference.choose(30)
+        assertEquals(24f, store.frameCornerRadius.value)
+        preference.choose(-1)
+        assertEquals(0f, store.frameCornerRadius.value)
     }
 }

@@ -6,6 +6,7 @@ package pt.dweep.sideraven
 
 import android.view.KeyEvent
 import mozilla.components.browser.state.state.BrowserState
+import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
 import org.mozilla.fenix.HomeActivity
 import org.mozilla.fenix.R
 import org.mozilla.fenix.ext.components
@@ -23,7 +24,13 @@ data class BrowserKeyboardActions(
 
 /** Browser-level shortcuts work on phones as well as with the Sidebar shown. */
 object BrowserKeyboard {
-    fun commandFor(keyCode: Int, ctrl: Boolean, shift: Boolean, alt: Boolean, meta: Boolean): BrowserShortcut? =
+    fun commandFor(
+        keyCode: Int,
+        ctrl: Boolean,
+        shift: Boolean,
+        alt: Boolean,
+        meta: Boolean,
+    ): BrowserShortcut? =
         when {
             meta -> null
             ctrl && !alt && keyCode == KeyEvent.KEYCODE_TAB -> if (shift) BrowserShortcut.PreviousTab else BrowserShortcut.NextTab
@@ -32,7 +39,10 @@ object BrowserKeyboard {
             else -> null
         }
 
-    /** Stable Tab List order, including open Essentials and pins, without crossing Spaces or privacy modes. */
+    /**
+     * Stable Tab List order, including open Essentials and pins, without crossing Spaces or
+     * privacy modes. The homepage tab is not a Tab List entry (ticket 44), so it is skipped too.
+     */
     fun tabIdsFor(
         state: BrowserState,
         isPrivate: Boolean,
@@ -42,23 +52,35 @@ object BrowserKeyboard {
     ): List<String> {
         val pinSpaces = spaces?.pinned.orEmpty().associate { it.id to it.spaceId }
         val pinnedTabSpaces = pinnedLinks.mapNotNull { (pin, tab) -> pinSpaces[pin]?.let { tab to it } }.toMap()
-        return state.tabs.asReversed().filter { tab ->
-            tab.content.private == isPrivate &&
-                (isPrivate || spaces == null || tab.id in essentialTabIds ||
-                    (pinnedTabSpaces[tab.id] ?: spaces.spaceOf(tab.id)) == spaces.current.id)
-        }.map { it.id }
+        return state.tabs
+            .asReversed()
+            .filter { tab ->
+                tab.content.private == isPrivate &&
+                    !tab.content.url.equals(ABOUT_HOME_URL, ignoreCase = true) &&
+                    (
+                        isPrivate || spaces == null || tab.id in essentialTabIds ||
+                            (pinnedTabSpaces[tab.id] ?: spaces.spaceOf(tab.id)) == spaces.current.id
+                    )
+            }.map { it.id }
     }
 
-    fun perform(command: BrowserShortcut, state: BrowserState, isPrivate: Boolean, tabIds: List<String>, actions: BrowserKeyboardActions) {
+    fun perform(
+        command: BrowserShortcut,
+        state: BrowserState,
+        isPrivate: Boolean,
+        tabIds: List<String>,
+        actions: BrowserKeyboardActions,
+    ) {
         when (command) {
             BrowserShortcut.NextTab, BrowserShortcut.PreviousTab -> {
                 if (tabIds.isEmpty()) return
                 val current = tabIds.indexOf(state.selectedTabId)
-                val next = if (current == -1) {
-                    if (command == BrowserShortcut.NextTab) 0 else tabIds.lastIndex
-                } else {
-                    Math.floorMod(current + if (command == BrowserShortcut.NextTab) 1 else -1, tabIds.size)
-                }
+                val next =
+                    if (current == -1) {
+                        if (command == BrowserShortcut.NextTab) 0 else tabIds.lastIndex
+                    } else {
+                        Math.floorMod(current + if (command == BrowserShortcut.NextTab) 1 else -1, tabIds.size)
+                    }
                 val target = tabIds[next]
                 if (target != state.selectedTabId) actions.selectTab(target)
                 actions.showBrowser()
@@ -72,9 +94,13 @@ object BrowserKeyboard {
     }
 
     /** Run before web content sees the event; leave Settings, dialogs and Custom Tabs alone. */
-    fun handle(activity: HomeActivity, event: KeyEvent): Boolean {
-        val command = commandFor(event.keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed, event.isMetaPressed)
-            ?: return false
+    fun handle(
+        activity: HomeActivity,
+        event: KeyEvent,
+    ): Boolean {
+        val command =
+            commandFor(event.keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed, event.isMetaPressed)
+                ?: return false
         if (!SidebarGate.hostsSidebar(activity)) return false
         val nav = sidebarNavController(activity) ?: return false
         val destination = nav.currentDestination?.id
@@ -86,15 +112,26 @@ object BrowserKeyboard {
         val state = components.core.store.state
         // The current Space still applies when a narrow window hides the Sidebar.
         val spaces = Spaces.get(activity)
-        val ids = tabIdsFor(state, activity.browsingModeManager.mode.isPrivate, spaces.data, Essentials.processLinks.value.values.toSet(), spaces.pinnedLinks.value)
+        val ids =
+            tabIdsFor(
+                state = state,
+                isPrivate = activity.browsingModeManager.mode.isPrivate,
+                spaces = spaces.data,
+                essentialTabIds = Essentials.processLinks.value.values.toSet(),
+                pinnedLinks = spaces.pinnedLinks.value,
+            )
         perform(
-            command, state, activity.browsingModeManager.mode.isPrivate, ids,
-            BrowserKeyboardActions(
-                selectTab = { components.useCases.tabsUseCases.selectTab(it) },
-                goBack = { components.useCases.sessionUseCases.goBack(it) },
-                goForward = { components.useCases.sessionUseCases.goForward(it) },
-                showBrowser = { nav.openToBrowser() },
-            ),
+            command = command,
+            state = state,
+            isPrivate = activity.browsingModeManager.mode.isPrivate,
+            tabIds = ids,
+            actions =
+                BrowserKeyboardActions(
+                    selectTab = { components.useCases.tabsUseCases.selectTab(it) },
+                    goBack = { components.useCases.sessionUseCases.goBack(it) },
+                    goForward = { components.useCases.sessionUseCases.goForward(it) },
+                    showBrowser = { nav.openToBrowser() },
+                ),
         )
         return true
     }

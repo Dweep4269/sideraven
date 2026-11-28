@@ -7,6 +7,7 @@ package pt.dweep.sideraven
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mozilla.components.feature.awesomebar.provider.SearchTermSuggestionsProvider
+import mozilla.components.feature.awesomebar.provider.SessionSuggestionProvider
 import mozilla.components.concept.toolbar.AutocompleteProvider
 import org.mozilla.fenix.search.SearchFragmentAction
 import org.mozilla.fenix.search.SearchFragmentState
@@ -25,6 +26,7 @@ import mozilla.components.feature.search.SearchUseCases
 import mozilla.components.feature.session.SessionUseCases
 import mozilla.components.feature.tabs.TabsUseCases
 import org.mozilla.fenix.HomeActivity
+import org.mozilla.fenix.R
 import org.mozilla.fenix.components.metrics.MetricsUtils
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.openToBrowser
@@ -190,7 +192,35 @@ object SidebarSearch {
                 suggestionIconProvider = DefaultSuggestionIconProvider(activity),
                 onSearchEngineSuggestionSelected = {},
             )
-        return builder.getProvidersToAdd(state.toSearchProviderState()).toList()
+        val raw = builder.getProvidersToAdd(state.toSearchProviderState()).toList()
+        // Open tabs first (ticket 53): the session provider's rows move into a headerless group of
+        // their own with the highest score, so they sit above Fenix's search action and engine rows
+        // (which use Int.MAX_VALUE - n). The row keeps Fenix's "Switch to tab" hint and adds the
+        // tab's Space. The "Go to" row navigates directly when the text is address-like.
+        val spaces = Spaces.get(activity)
+        val store = activity.components.core.store
+        val spaceName: (String) -> String? = { tabId ->
+            store.state.tabs.firstOrNull { it.id == tabId }?.let { tab ->
+                spaces.data.spaces.firstOrNull { it.id == spaces.data.spaceOf(tab.id) }?.name
+            }
+        }
+        val tabs = raw.filterIsInstance<SessionSuggestionProvider>().map { OpenTabsFirstProvider(it, spaceName) }
+        val others = raw.filterNot { it is SessionSuggestionProvider }
+        val goTo =
+            if (engine == null) {
+                GoToProvider(
+                    goLabel = { text -> activity.getString(R.string.sideraven_search_go_to, text) },
+                    onGo = { text ->
+                        open(activity, text, request.newTab)
+                        onDone()
+                    },
+                    // Under the open tabs when they exist; otherwise the top row itself.
+                    score = if (tabs.isEmpty()) PINNED_SCORE else GO_TO_SCORE,
+                )
+            } else {
+                null
+            }
+        return tabs + others + listOfNotNull(goTo)
     }
 
     /** Enter in the pop-up: load the text as an address, or search for it, in the target. */
@@ -252,3 +282,72 @@ object SidebarSearch {
         search: mozilla.components.browser.state.state.SearchState,
     ): SearchEngine? = requested ?: search.selectedOrDefaultSearchEngine
 }
+
+/**
+ * The highest score the pop-up uses: above Fenix's search action and engine rows, which rank at
+ * `Int.MAX_VALUE - n`.
+ */
+private const val PINNED_SCORE = Int.MAX_VALUE
+
+/** The Go-to row sits under the open tabs when both are present. */
+private const val GO_TO_SCORE = Int.MAX_VALUE - 1
+
+/**
+ * The session provider's suggestions, pinned above every other source and named by their Space
+ * (ticket 53). A headerless group of its own keeps them above Fenix's search action and engine
+ * rows, whose scores are otherwise at the top of the list.
+ */
+internal class OpenTabsFirstProvider(
+    private val delegate: AwesomeBar.SuggestionProvider,
+    private val spaceName: (String) -> String?,
+) : AwesomeBar.SuggestionProvider {
+    override val id: String = delegate.id
+
+    override fun groupTitle(): String? = null
+
+    override suspend fun onInputChanged(text: String): List<AwesomeBar.SuggestionItem> =
+        delegate.onInputChanged(text).map { item ->
+            if (item !is AwesomeBar.Suggestion) return@map item
+            val space = spaceName(item.id)
+            item.copy(
+                // The bar replaces a provider's old rows by this field; the delegate's name would
+                // make it append them, and two rows with the same key crash the list.
+                provider = this,
+                score = PINNED_SCORE,
+                description =
+                    when {
+                        space == null -> item.description
+                        item.description == null -> space
+                        else -> "${item.description} · $space"
+                    },
+            )
+        }
+}
+
+/** The "Go to" row: navigates directly when the text is address-like (ticket 53). */
+internal class GoToProvider(
+    private val goLabel: (String) -> String,
+    private val onGo: (String) -> Unit,
+    private val score: Int,
+) : AwesomeBar.SuggestionProvider {
+    override val id = "sideraven.search.goto"
+
+    override fun groupTitle(): String? = null
+
+    override suspend fun onInputChanged(text: String): List<AwesomeBar.SuggestionItem> {
+        if (!text.isAddressLike()) return emptyList()
+        return listOf(
+            AwesomeBar.Suggestion(
+                provider = this,
+                id = "goto",
+                title = goLabel(text),
+                score = score,
+                onSuggestionClicked = { onGo(text) },
+            ),
+        )
+    }
+}
+
+/** Whether [text] looks like an address worth navigating directly (ticket 53). */
+internal fun String.isAddressLike(): Boolean =
+    isNotBlank() && !contains(' ') && (contains('.') || startsWith("localhost"))

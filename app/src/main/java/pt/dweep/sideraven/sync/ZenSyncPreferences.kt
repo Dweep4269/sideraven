@@ -87,6 +87,7 @@ object ZenSyncPreferences {
     const val STATUS_KEY = "sideraven_zen_sync_status"
     const val SWITCH_KEY = "sideraven_zen_sync_switch"
     const val SYNC_NOW_KEY = "sideraven_zen_sync_now"
+    const val NORMAL_TABS_KEY = "sideraven_zen_sync_normal_tabs"
     const val SPACES_KEY = "sideraven_zen_sync_spaces"
     const val ESSENTIALS_KEY = "sideraven_zen_sync_essentials"
     const val COLOURS_KEY = "sideraven_zen_sync_colours"
@@ -94,6 +95,25 @@ object ZenSyncPreferences {
     const val SPACES_LIST_KEY = "sideraven_zen_sync_space_list"
     const val DESKTOP_TABS_HINT_KEY = "sideraven_zen_sync_desktop_tabs_hint"
     const val SPACE_KEY_PREFIX = "sideraven_zen_space."
+
+    /**
+     * The static rows Sideraven Settings' search can find (ticket 35). The screen is wired to
+     * desktop sync and cannot be built offscreen; the per-Space rows are data, not settings.
+     */
+    internal fun searchRows(context: Context): List<Pair<String, Int>> {
+        val enabled = PreferencesZenSyncSettingsStore.get(context).settings.value.enabled
+        return buildList {
+            add(SWITCH_KEY to R.string.sideraven_zen_sync)
+            add(STATUS_KEY to R.string.sideraven_zen_desktop)
+            if (enabled) {
+                add(SYNC_NOW_KEY to R.string.sideraven_zen_sync_now)
+                add(SPACES_KEY to R.string.sideraven_zen_what_spaces)
+                add(ESSENTIALS_KEY to R.string.sideraven_zen_what_essentials)
+                add(COLOURS_KEY to R.string.sideraven_zen_what_colours)
+                add(AUTOMATIC_KEY to R.string.sideraven_zen_automatic)
+            }
+        }
+    }
 
     /** Adds (or refreshes) the Zen Sync section and reads what desktop has. */
     fun install(fragment: PreferenceFragmentCompat) {
@@ -122,6 +142,23 @@ object ZenSyncPreferences {
                     category.addPreference(this)
                 }
         switch.isChecked = settingsStore.settings.value.enabled
+        // While the desktop doesn't advertise normal-tabs sync, say which flag to flip: Send to
+        // desktop and Desktop Tabs both need it, and a send that can't land is not offered. The
+        // screen rebuilds on resume, so this stays current.
+        if (!PreferencesDesktopViewStore.get(context).view.value.normalTabs) {
+            val note =
+                category.findPreference(NORMAL_TABS_KEY)
+                    ?: Preference(context).apply {
+                        key = NORMAL_TABS_KEY
+                        summary = context.getString(R.string.sideraven_zen_sync_normal_tabs)
+                        isSelectable = false
+                        isIconSpaceReserved = false
+                        category.addPreference(this)
+                    }
+            note.isVisible = true
+        } else {
+            category.findPreference<Preference>(NORMAL_TABS_KEY)?.isVisible = false
+        }
         val status =
             category.findPreference(STATUS_KEY)
                 ?: Preference(context).apply {

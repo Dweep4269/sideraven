@@ -129,6 +129,36 @@ class SendToDesktopTest {
     }
 
     @Test
+    fun `a queued send can be removed, leaving nothing pending`() = runBlocking {
+        // The user's ghost-row case: the flag off, the upload refused, the row stuck.
+        setup(enabled = false)
+        val id = sync.queueDesktopTab("work", "https://phone.example", "Phone")
+
+        sync.removeDesktopSend(id)
+
+        assertTrue(queue.pending.isEmpty())
+        assertFalse(sync.isDesktopSendPending(id))
+    }
+
+    @Test
+    fun `WHEN the desktop advertises normal tabs THEN the view remembers it`() = runBlocking {
+        setup(enabled = true)
+        assertTrue(desktop.view.value.normalTabs)
+    }
+
+    @Test
+    fun `WHEN the desktop does not advertise normal tabs THEN the view remembers that too`() = runBlocking {
+        setup(enabled = false)
+        assertFalse(desktop.view.value.normalTabs)
+    }
+
+    @Test
+    fun `WHEN the desktop says nothing THEN the view remembers no capability`() = runBlocking {
+        setup(enabled = null)
+        assertFalse(desktop.view.value.normalTabs)
+    }
+
+    @Test
     fun `instant send uploads the copy before unrelated local Space changes`() = runBlocking {
         setup()
         spaces.edit("work", "Local rename", "💼", "ember")

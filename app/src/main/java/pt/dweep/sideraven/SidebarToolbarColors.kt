@@ -16,6 +16,20 @@ import androidx.compose.ui.graphics.Color
  * from one `SIDERAVEN-HOOK` each, where they build their colour scheme.
  */
 object SidebarToolbarColors {
+    /**
+     * The scheme decision, apart from composition: [base] with [surface] when one is set.
+     * A transparent [base] surface (Fenix's wallpaper look) always wins, so the wallpaper shows
+     * through instead of a frame colour.
+     */
+    internal fun toolbarScheme(
+        base: ColorScheme,
+        surface: Int?,
+    ): ColorScheme {
+        // Fenix's wallpaper look: a transparent base lets the wallpaper through, frame or not.
+        if (base.surface.alpha == 0f || surface == null) return base
+        return base.copy(surface = Color(surface))
+    }
+
     /** [base] with the Sidebar's surface, unless [customTab] (another app's tab has no Sidebar). */
     @Composable
     fun scheme(
@@ -23,6 +37,6 @@ object SidebarToolbarColors {
         customTab: Boolean = false,
     ): ColorScheme {
         val surface by SidebarGate.sidebarSurface.collectAsState()
-        return surface?.takeUnless { customTab }?.let { base.copy(surface = Color(it)) } ?: base
+        return toolbarScheme(base, if (customTab) null else surface)
     }
 }

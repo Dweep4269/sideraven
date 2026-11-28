@@ -244,10 +244,11 @@ class ControlPlacesTest {
         val groups = (0 until screen.preferenceCount).map { screen.getPreference(it) }.filterIsInstance<PreferenceCategory>()
         val buttons = groups.single { it.title.toString() == "Buttons in the sidebar" }
         val switches = (0 until buttons.preferenceCount).map { buttons.getPreference(it) }.filterIsInstance<androidx.preference.SwitchPreferenceCompat>().sortedBy { it.order }
-        // Synced Tabs first, then the Toggle, then the layout button; off says where it went.
-        assertEquals(listOf("Synced tabs", "Change mode", "Move address bar"), switches.map { it.title.toString() })
-        assertEquals(listOf(false, true, true), switches.map { it.isChecked })
-        assertEquals("In the ⋮ menu", switches[1].summaryOff.toString())
+        // Synced Tabs first, then the Toggle, then the layout button; off says where it went. The
+        // buttons group also holds the scroll-hiding switch (ticket 42).
+        assertEquals(listOf("Synced tabs", "Change mode", "Move address bar", "Hide the buttons while scrolling"), switches.map { it.title.toString() })
+        assertEquals(listOf(false, true, true, true), switches.map { it.isChecked })
+        assertEquals("In the main menu", switches[1].summaryOff.toString())
 
         val toggle = switches[1]
         assertTrue(toggle.onPreferenceChangeListener!!.onPreferenceChange(toggle, false))

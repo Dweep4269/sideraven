@@ -12,6 +12,7 @@ package org.mozilla.fenix.settings.settingssearch
  * @property preferenceKey Preference key [String] of the settings item.
  * @property categoryHeader Category header [String] of the settings item.
  * @property preferenceFileInformation Preference file information [PreferenceFileInformation] of the settings item.
+ * @property keywords Extra words the item is found by besides its title.
  */
 data class SettingsSearchItem(
     val title: String,
@@ -19,6 +20,7 @@ data class SettingsSearchItem(
     val preferenceKey: String,
     val categoryHeader: String,
     val preferenceFileInformation: PreferenceFileInformation,
+    val keywords: List<String> = emptyList(),
 ) {
 
     /**
@@ -29,6 +31,7 @@ data class SettingsSearchItem(
      * @param preferenceKey New preference key [String].
      * @param categoryHeader New category header [String].
      * @param preferenceFileInformation New preference file information [PreferenceFileInformation].
+     * @param keywords New keywords [List].
      * @return New [SettingsSearchItem] with the given parameters replaced.
      */
     fun copyWith(
@@ -37,6 +40,7 @@ data class SettingsSearchItem(
         preferenceKey: String? = null,
         categoryHeader: String? = null,
         preferenceFileInformation: PreferenceFileInformation? = null,
+        keywords: List<String>? = null,
     ): SettingsSearchItem {
         return SettingsSearchItem(
             title = title ?: this.title,
@@ -44,6 +48,7 @@ data class SettingsSearchItem(
             preferenceKey = preferenceKey ?: this.preferenceKey,
             categoryHeader = categoryHeader ?: this.categoryHeader,
             preferenceFileInformation = preferenceFileInformation ?: this.preferenceFileInformation,
+            keywords = keywords ?: this.keywords,
         )
     }
 }

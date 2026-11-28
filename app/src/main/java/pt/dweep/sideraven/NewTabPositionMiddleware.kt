@@ -6,6 +6,7 @@ package pt.dweep.sideraven
 
 import android.content.Context
 import mozilla.components.browser.state.action.BrowserAction
+import mozilla.components.browser.state.action.CustomTabListAction
 import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.lib.state.Middleware
@@ -20,6 +21,9 @@ import mozilla.components.lib.state.Store
  * inserts link-opened child tabs right after their parent; this moves every new tab to the chosen
  * end. The parent link itself is kept, so closing a child still returns to its parent.
  *
+ * A Custom Tab's "Open in Sideraven" does not add a tab: it turns the Custom Tab into a normal
+ * one, appended at the end (ticket 47). That migration is placed like a new tab too.
+ *
  * Restores (session restore, undo close) go through other actions and keep their positions.
  */
 class NewTabPositionMiddleware(
@@ -32,14 +36,19 @@ class NewTabPositionMiddleware(
     ) {
         next(action)
 
-        if (action !is TabListAction.AddTabAction) return
+        val tabId =
+            when (action) {
+                is TabListAction.AddTabAction -> action.tab.id
+                is CustomTabListAction.TurnCustomTabIntoNormalTabAction -> action.tabId
+                else -> return
+            }
 
         val atTop = position() == NewTabPosition.Top
         val end = (if (atTop) store.state.tabs.lastOrNull() else store.state.tabs.firstOrNull()) ?: return
-        if (end.id != action.tab.id) {
+        if (end.id != tabId) {
             store.dispatch(
                 TabListAction.MoveTabsAction(
-                    tabIds = listOf(action.tab.id),
+                    tabIds = listOf(tabId),
                     targetTabId = end.id,
                     placeAfter = atTop,
                 ),

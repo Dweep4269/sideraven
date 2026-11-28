@@ -4,8 +4,10 @@
 
 package pt.dweep.sideraven
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -120,6 +122,29 @@ class AddressBarTest {
         composeRule.onNodeWithTag(SidebarTestTag.ADDRESS_FORWARD).assertIsNotEnabled()
 
         assertEquals(listOf(SidebarIntent.ShowTabHistory, SidebarIntent.Reload), intents)
+    }
+
+    @Test
+    fun `THEN Share sits in the navigation row, between Forward and Reload`() {
+        val intents = mutableListOf<SidebarIntent>()
+        val address = SidebarAddress("example.com", AddressSecurity.Secure, loading = false, progress = 0, canGoBack = true, canGoForward = false, isHome = false)
+        composeRule.setContent {
+            SideravenTheme {
+                SidebarContent(
+                    state = SidebarUiState(isVisible = true, isPrivate = false, tabs = emptyList(), mode = SidebarMode.Persistent, address = address),
+                    onIntent = { intents += it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(SidebarTestTag.ADDRESS_SHARE).assertExists().assertContentDescriptionEquals("Share page").performClick()
+        val forward = composeRule.onNodeWithTag(SidebarTestTag.ADDRESS_FORWARD).getBoundsInRoot()
+        val share = composeRule.onNodeWithTag(SidebarTestTag.ADDRESS_SHARE).getBoundsInRoot()
+        val reload = composeRule.onNodeWithTag(SidebarTestTag.ADDRESS_RELOAD).getBoundsInRoot()
+        assertTrue(forward.right <= share.left)
+        assertTrue(share.right <= reload.left)
+
+        assertEquals(listOf(SidebarIntent.Share), intents)
     }
 
     @Test

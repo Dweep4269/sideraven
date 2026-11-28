@@ -114,15 +114,27 @@ class EssentialsTest {
     }
 
     @Test
-    fun `WHEN an open Essential is tapped THEN it switches to its tab without a duplicate`() {
+    fun `WHEN an open Essential is tapped with the default choice THEN it reopens the pinned page in its tab`() {
         handler.handle(SidebarIntent.PinTab("mail"), state())
         store.dispatch(TabListAction.SelectTabAction("news"))
         val before = store.state.tabs.size
 
         handler.handle(SidebarIntent.SelectEssential("https://mail.example"), state())
 
+        assertEquals(listOf("https://mail.example" to "mail"), loaded)
         assertEquals("mail", store.state.selectedTabId)
         assertEquals(before, store.state.tabs.size)
+    }
+
+    @Test
+    fun `WHEN an open Essential is tapped with Resume chosen THEN it only switches to its tab`() {
+        handler.handle(SidebarIntent.PinTab("mail"), state())
+        store.dispatch(TabListAction.SelectTabAction("news"))
+
+        handler.handle(SidebarIntent.SelectEssential("https://mail.example"), state().copy(essentialTap = PinTapAction.Resume))
+
+        assertEquals("mail", store.state.selectedTabId)
+        assertTrue(loaded.isEmpty())
     }
 
     @Test

@@ -15,8 +15,13 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BrowserKeyboardTest {
-    private fun key(code: Int, ctrl: Boolean = false, shift: Boolean = false, alt: Boolean = false, meta: Boolean = false) =
-        BrowserKeyboard.commandFor(code, ctrl, shift, alt, meta)
+    private fun key(
+        code: Int,
+        ctrl: Boolean = false,
+        shift: Boolean = false,
+        alt: Boolean = false,
+        meta: Boolean = false,
+    ) = BrowserKeyboard.commandFor(code, ctrl, shift, alt, meta)
 
     @Test
     fun `Ctrl Tab cycles forward and Shift reverses it`() {
@@ -37,21 +42,45 @@ class BrowserKeyboardTest {
 
     @Test
     fun `tab cycle follows display order and keeps browsing modes separate`() {
-        val state = BrowserState(tabs = listOf(createTab("https://a.example", id = "a"), createTab("https://private.example", id = "p", private = true), createTab("https://b.example", id = "b")))
+        val state =
+            BrowserState(
+                tabs =
+                    listOf(
+                        createTab("https://a.example", id = "a"),
+                        createTab("https://private.example", id = "p", private = true),
+                        createTab("https://b.example", id = "b"),
+                    ),
+            )
         assertEquals(listOf("b", "a"), BrowserKeyboard.tabIdsFor(state, isPrivate = false))
         assertEquals(listOf("p"), BrowserKeyboard.tabIdsFor(state, isPrivate = true))
     }
 
     @Test
     fun `current Space and global Essentials are eligible but other Space pins are not`() {
-        val spaces = SpacesData(
-            spaces = listOf(Space("work", "Work", "💼"), Space("home", "Home", "🏠")),
-            currentSpaceId = "work",
-            assignments = mapOf("a" to "work", "b" to "home", "essential" to "home", "foreign-pin-tab" to "work"),
-            pinned = listOf(PinnedTab("pin", "home", "https://pin.example", "Pin")),
-        )
+        val spaces =
+            SpacesData(
+                spaces = listOf(Space("work", "Work", "💼"), Space("home", "Home", "🏠")),
+                currentSpaceId = "work",
+                assignments = mapOf("a" to "work", "b" to "home", "essential" to "home", "foreign-pin-tab" to "work"),
+                pinned = listOf(PinnedTab("pin", "home", "https://pin.example", "Pin")),
+            )
         val state = BrowserState(tabs = listOf("a", "b", "essential", "foreign-pin-tab").map { createTab("https://$it.example", id = it) })
-        assertEquals(listOf("essential", "a"), BrowserKeyboard.tabIdsFor(state, false, spaces, setOf("essential"), mapOf("pin" to "foreign-pin-tab")))
+        assertEquals(
+            listOf("essential", "a"),
+            BrowserKeyboard.tabIdsFor(state, false, spaces, setOf("essential"), mapOf("pin" to "foreign-pin-tab")),
+        )
+    }
+
+    @Test
+    fun `the homepage tab is not in the cycle, matching the Tab List`() {
+        val state =
+            BrowserState(
+                tabs = listOf(
+                    createTab("https://a.example", id = "a"),
+                    createTab("about:home", id = "home"),
+                ),
+            )
+        assertEquals(listOf("a"), BrowserKeyboard.tabIdsFor(state, isPrivate = false))
     }
 
     @Test

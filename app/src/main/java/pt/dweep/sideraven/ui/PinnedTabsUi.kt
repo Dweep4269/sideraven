@@ -110,6 +110,8 @@ internal fun PinnedTabsBlock(
     resizing: Boolean = false,
     // Pinned Fold: the block stays (empty) so it can animate shut.
     keepWhenEmpty: Boolean = false,
+    // Whether tapping reopens the pinned page (TalkBack names the tap after it).
+    reopenOnTap: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val rowBounds = remember { mutableStateMapOf<String, Rect>() }
@@ -151,7 +153,7 @@ internal fun PinnedTabsBlock(
         if (rows.isEmpty()) {
             pinned.forEach { pin ->
                 key(pin.id) {
-                    PinnedTabRow(pin, showLabels, onIntent, folders = folders, onDropped = onPinDropped, onBounds = { rowBounds[pin.id] = it }, neighbours = pinned.neighboursOf(pin))
+                    PinnedTabRow(pin, showLabels, onIntent, folders = folders, onDropped = onPinDropped, onBounds = { rowBounds[pin.id] = it }, neighbours = pinned.neighboursOf(pin), reopenOnTap = reopenOnTap)
                 }
             }
         } else {
@@ -188,6 +190,7 @@ internal fun PinnedTabsBlock(
                             onDropped = onPinDropped,
                             onBounds = { rowBounds[row.pin.id] = it },
                             neighbours = pinned.neighboursOf(row.pin),
+                            reopenOnTap = reopenOnTap,
                         )
                 }
                 }
@@ -215,6 +218,8 @@ private fun PinnedTabRow(
     onBounds: (Rect) -> Unit = {},
     // TalkBack's way to reorder (dragging is the touch way): the neighbour above and below in its folder.
     neighbours: Pair<String?, String?> = null to null,
+    // Whether tapping reopens the pinned page (TalkBack names the tap after it).
+    reopenOnTap: Boolean = false,
 ) {
     val drag = LocalSidebarDrag.current
     val colors = MaterialTheme.colorScheme
@@ -291,7 +296,7 @@ private fun PinnedTabRow(
                 .padding(horizontal = 8.dp)
                 .clip(MaterialTheme.shapes.small)
                 .background(if (dragging) colors.surfaceContainerHigh else if (pin.isSelected) sidebarFill(SidebarFill.High) else Color.Transparent)
-                .clickable(role = Role.Button) { if (!dragging) onIntent(SidebarIntent.SelectPinnedTab(pin.id)) }
+                .clickable(role = Role.Button, onClickLabel = if (reopenOnTap) resetLabel else null) { if (!dragging) onIntent(SidebarIntent.SelectPinnedTab(pin.id)) }
                 .semantics {
                     contentDescription = pin.title
                     selected = pin.isSelected

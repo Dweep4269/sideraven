@@ -20,9 +20,18 @@ import org.junit.runner.RunWith
 class SpacesTest {
     private val repository = InMemorySpacesRepository()
     private val spaces = Spaces(repository)
-    private val store = BrowserStore(middleware = listOf(NewTabPositionMiddleware(), SpacesMiddleware { spaces }))
+    private var essentialTabIds: List<String> = emptyList()
+    private val store =
+        BrowserStore(
+            middleware =
+                listOf(
+                    NewTabPositionMiddleware(),
+                    SpacesMiddleware(isGlobal = { it in essentialTabIds }, essentialTabs = { essentialTabIds }) { spaces },
+                ),
+        )
     private val opened = mutableListOf<Boolean>()
     private var nextId = 0
+    private var browserShown = 0
 
     private val handler =
         SidebarIntentHandler(
@@ -36,6 +45,7 @@ class SpacesTest {
                 spaces.data.switchTarget(id, store.state.tabs)
             },
             createSpace = { name, icon, accent, local -> spaces.create(name, icon, accent, local) },
+            showBrowser = { browserShown++ },
         )
 
     private fun add(
@@ -43,7 +53,13 @@ class SpacesTest {
         select: Boolean = false,
         parent: String? = null,
         private: Boolean = false,
-    ) = store.dispatch(TabListAction.AddTabAction(createTab("https://$id.example", id = id, parentId = parent, private = private), select = select))
+        lastAccess: Long = 0,
+    ) = store.dispatch(
+        TabListAction.AddTabAction(
+            createTab("https://$id.example", id = id, parentId = parent, private = private, lastAccess = lastAccess),
+            select = select,
+        ),
+    )
 
     private fun state(isPrivate: Boolean = false) =
         store.state.toSidebarUiState(
@@ -76,7 +92,9 @@ class SpacesTest {
         val ui = state()
         assertEquals("Work", ui.currentSpace?.name)
         assertEquals(listOf("Home", "Work"), ui.spaces.map { it.name })
-        assertEquals(listOf("new0"), ui.tabs.map { it.id })
+        // The New Tab is the Space's homepage: selected, but not a Tab List entry (ticket 44).
+        assertEquals("new0", store.state.selectedTabId)
+        assertEquals(emptyList<String>(), ui.tabs.map { it.id })
         assertEquals(listOf(false), opened)
     }
 
@@ -95,7 +113,8 @@ class SpacesTest {
         add("work1")
         add("child", parent = "home1")
 
-        assertEquals(listOf("work1", "new0"), listed())
+        // The homepage tab from the Space's creation is not a Tab List entry (ticket 44).
+        assertEquals(listOf("work1"), listed())
         val home = spaces.data.spaces.first().id
         handler.handle(SidebarIntent.SwitchSpace(home), state())
         assertEquals(listOf("child", "home1"), listed())
@@ -117,6 +136,20 @@ class SpacesTest {
     }
 
     @Test
+    fun `WHEN switching to a Space with a tab THEN the browser is shown, not only the homepage`() {
+        add("h1", select = true)
+        val home = spaces.data.current.id
+        handler.handle(SidebarIntent.CreateSpace("Work", "💼"), state())
+        browserShown = 0
+
+        handler.handle(SidebarIntent.SwitchSpace(home), state())
+
+        // Fenix's home screen doesn't follow the selected tab (ticket 44).
+        assertEquals(1, browserShown)
+        assertEquals("h1", store.state.selectedTabId)
+    }
+
+    @Test
     fun `WHEN switching to a Space with no tabs THEN a New Tab opens there`() {
         add("h1", select = true)
         val work = spaces.create("Work", "💼")
@@ -125,7 +158,22 @@ class SpacesTest {
         handler.handle(SidebarIntent.SwitchSpace(work.id), state())
 
         assertEquals(listOf(false), opened)
-        assertEquals(listOf("new0"), listed())
+        // The New Tab is the homepage: selected, never listed (ticket 44).
+        assertEquals("new0", store.state.selectedTabId)
+        assertEquals(emptyList<String>(), listed())
+    }
+
+    @Test
+    fun `GIVEN a Space with a homepage tab and real tabs WHEN nothing is remembered THEN switching picks a real tab`() {
+        val work = spaces.create("Work", "💼")
+        // The Space was left on its homepage, then gained real tabs (ticket 44).
+        val home = createTab("about:home", id = "home0")
+        val real = createTab("https://real.example", id = "real1")
+
+        assertEquals("real1", spaces.data.switchTarget(work.id, listOf(home, real)))
+        // With nothing else, the homepage tab is still the target: switching back shows it,
+        // instead of opening a second one.
+        assertEquals("home0", spaces.data.switchTarget(work.id, listOf(home)))
     }
 
     @Test
@@ -143,6 +191,33 @@ class SpacesTest {
         store.dispatch(TabListAction.RemoveTabAction("w2"))
 
         assertEquals("w1", store.state.selectedTabId)
+    }
+
+    @Test
+    fun `WHEN the selected tab is closed THEN the most recently used tab in its Space is selected`() {
+        add("old", lastAccess = 3_000)
+        add("recent", lastAccess = 1_000)
+        add("current", select = true, lastAccess = 2_000)
+
+        store.dispatch(TabListAction.RemoveTabAction("current"))
+
+        // The last used remaining tab, not the list's position (ticket 49).
+        assertEquals("old", store.state.selectedTabId)
+    }
+
+    @Test
+    fun `WHEN a Space's last tab is closed THEN its last active Essential Tab is selected`() {
+        essentialTabIds = listOf("e1", "e2")
+        add("e1", lastAccess = 1_000)
+        add("e2", lastAccess = 3_000)
+        val work = spaces.create("Work", "💼")
+        add("w", select = true, lastAccess = 2_000)
+
+        store.dispatch(TabListAction.RemoveTabAction("w"))
+
+        // The Space has no tabs left: the last active Essential, not another Space's tab (ticket 49).
+        assertEquals("e2", store.state.selectedTabId)
+        assertEquals(work.id, state().currentSpace?.id)
     }
 
     @Test

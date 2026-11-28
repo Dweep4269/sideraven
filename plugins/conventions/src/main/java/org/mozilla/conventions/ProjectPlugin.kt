@@ -417,6 +417,9 @@ class ProjectPlugin : Plugin<Project> {
         }
         project.pluginManager.withPlugin("com.android.library", action)
         project.pluginManager.withPlugin("com.android.application", action)
+        // The benchmark's com.android.test resolves the app's tested APKs, so it needs the same
+        // Glean capability rule or the geckoview-omni/glean-native conflict fails the build.
+        project.pluginManager.withPlugin("com.android.test", action)
     }
 
     companion object {

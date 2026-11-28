@@ -57,9 +57,9 @@ class SleepingUiTest {
     }
 
     @Test
-    fun `THEN a sleeping tab is announced as asleep`() {
+    fun `THEN a sleeping tab is announced as sleeping`() {
         render()
 
-        composeRule.onNodeWithContentDescription("Three").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Asleep"))
+        composeRule.onNodeWithContentDescription("Three").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sleeping"))
     }
 }

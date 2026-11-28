@@ -30,14 +30,19 @@ Under the hood it's a fork of [Iceraven](https://github.com/fork-maintainers/ice
 > [!NOTE]
 > Sideraven is built with substantial help from AI coding tools. Every change is tested and reviewed before it ships.
 
-### New in 1.2
+### New in 1.3
 
-- **Tab sleeping.** Tabs you haven't used for 30 minutes go to sleep to free memory and reload where you left them. Sleeping tabs, Essentials and pinned tabs are dimmed so you can see what's resting. Choose 15 minutes to 6 hours, or Never: Tabs → Put unused tabs to sleep after.
-- **Compact pinned tabs.** Tap the line under a Space's pinned tabs to fold them; the one you're on stays, with a count of the rest. Each Space remembers.
-- **A header for spaces.** Put the current Space's name above its pinned tabs, in one row, instead of the row of icons: tap the name to fold, swipe sideways to change Space. Settings → Sidebar → Spaces shown as. The icon row is one choice away.
-- **Clear up a space.** Close unpinned tabs from a Space's menu, keeping its pinned tabs and Essentials. Undo brings them back.
-- **All black.** Firefox's black OLED theme, with your Space colour kept as the accent.
-- **Send a tab to your desktop.** Long-press a tab in a shared Space and choose Send to desktop; Zen opens the copy in the same Space at its next sync. (Thanks to Csaba Huszár)
+- **Open tabs first in the Search Pop-up.** Typing an address or a page title puts matching open tabs above everything else, each naming its Space, with a "Go to" row for addresses.
+- **Find any Sideraven setting.** Fenix's settings search now includes Sideraven's rows: type "sleep", "corner" or "memory" and land on the right row.
+- **A first-run tour.** Three steps explain Spaces, Essentials and the Sidebar's modes; skip it or replay it from Sideraven Settings.
+- **Media controls in the Sidebar.** The tab playing audio gets a compact row with play/pause, previous/next and a progress line; tapping it opens the tab. The row follows the playing tab, not the one on screen.
+- **Updates & notes.** Sideraven checks GitHub for a newer release and shows its notes and download link in the same sheet; after an update it shows what changed. Reopen it from Sideraven Settings.
+- **Rounded page corners.** 0–24dp, with presets and a slider (12dp by default). Look and feel → Corner radius.
+- **A Share button in the Sidebar Address Bar.** Beside Back and Forward, using Android's share sheet with the page's URL and title.
+- **Keyboard shortcuts for tabs and history.** Ctrl+Tab / Ctrl+Shift+Tab and Alt+Left / Alt+Right. (Thanks to Csaba Huszár.)
+- **The Tab List opens on the tab you are on**, with a small pill when it is out of view.
+- **Close to where you were.** Closing the selected tab lands on the most recently used tab in that Space.
+- **Send to desktop when it can land**, with a failed upload kept queued and removable.
 
 See every change in the [release notes](https://github.com/Dweep4269/sideraven/releases/latest).
 
@@ -47,7 +52,7 @@ See every change in the [release notes](https://github.com/Dweep4269/sideraven/r
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/screen-expanded.png" alt="The full Sidebar in Expanded mode: Essentials at the top, the Space Header, pinned tabs and open tabs below, beside a web page"></td>
+    <td width="50%"><img src="docs/readme/screen-expanded.png" alt="The full Sidebar in Expanded mode: Essentials at the top, the pinned tabs folded, and the open tabs below, beside a web page"></td>
     <td width="50%"><img src="docs/readme/screen-compact.png" alt="The Sidebar in Compact mode, pulled out over a full-screen page, with its handle at the edge"></td>
   </tr>
   <tr>
@@ -56,7 +61,7 @@ See every change in the [release notes](https://github.com/Dweep4269/sideraven/r
   </tr>
   <tr>
     <td width="50%"><img src="docs/readme/screen-collapsed.png" alt="The Sidebar in Collapsed mode: a narrow strip of site icons beside a web page"></td>
-    <td width="50%"><img src="docs/readme/screen-search.png" alt="The search pop-up open over a page, with suggestions and search engines"></td>
+    <td width="50%"><img src="docs/readme/screen-search.png" alt="The search pop-up open over a page, with a matching open tab above suggestions and search engines"></td>
   </tr>
   <tr>
     <td align="center"><b>Collapsed:</b> just the icons, more room for the page</td>
@@ -64,11 +69,33 @@ See every change in the [release notes](https://github.com/Dweep4269/sideraven/r
   </tr>
   <tr>
     <td width="50%"><img src="docs/readme/screen-fold.png" alt="Pinned tabs folded to the one on screen, with the stack mark and the count beside it"></td>
-    <td width="50%"><img src="docs/readme/screen-sleep.png" alt="Sleeping tabs dimmed in the Tab List beside a page"></td>
+    <td width="50%"><img src="docs/readme/screen-sleep.png" alt="Sleeping tabs dimmed in the Tab List, with the active tab below"></td>
   </tr>
   <tr>
     <td align="center"><b>Folded pinned tabs:</b> the tab you're on, and how many are waiting</td>
     <td align="center"><b>Sleeping tabs:</b> dimmed, ready when you tap them</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/readme/screen-tour.png" alt="The first-run tour over Sideraven Settings, explaining Spaces, Essentials and the Sidebar's modes"></td>
+    <td width="50%"><img src="docs/readme/screen-updates.png" alt="The Updates &amp; notes sheet showing the 1.3.0 notes"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>The tour:</b> three steps, skippable and replayable</td>
+    <td align="center"><b>Updates &amp; notes:</b> what changed, in the app</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/readme/screen-settings-search.png" alt="Settings search showing Sideraven's rows with their category"></td>
+    <td width="50%"><img src="docs/readme/screen-settings.png" alt="Sideraven Settings home, with an icon for each section"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Settings search:</b> find any Sideraven row</td>
+    <td align="center"><b>Sideraven Settings:</b> everything in one place</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/readme/screen-media.png" alt="The Sidebar's media row for the tab playing audio, beside a web page" width="40%"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Media controls:</b> the tab playing audio, from anywhere</td>
   </tr>
 </table>
 
@@ -139,6 +166,7 @@ Prefer Firefox's own tab tray on your phone? Turn off **Use the sidebar on phone
 - **Expanded** keeps the full Sidebar beside the page.
 - **Collapsed** shrinks it to a strip of icons.
 - **Compact** keeps it out of the way until you pull it from the screen edge or tap its handle. Hold the handle to move it up or down.
+- **Media controls** for the tab playing audio, without leaving the page.
 - Put it on the left or the right, and choose which buttons it shows.
 - Spaces show as a **Header**: the Space's name above its pinned tabs, with a swipe to change Space. Or keep the row of Space icons.
 - In Collapsed, drag to size Essentials and Pinned Tabs (**Arrange sidebar** in the ⋮ menu).
@@ -155,6 +183,7 @@ Prefer Firefox's own tab tray on your phone? Turn off **Use the sidebar on phone
 - **Sleeping tabs:** tabs you haven't used for a while go to sleep on their own and reload where you left them. Or unload one yourself.
 - **Fold pinned tabs** to the one you're on, and unfold them when you need the rest.
 - Start the tab list from the bottom, so your newest tabs sit by your thumb.
+- **The Tab List opens on the tab you're on**, with a pill when it's out of view.
 - Your tabs from other devices are a tap away with **Synced tabs**.
 - Private browsing switches instantly and gets its own Sidebar.
 
@@ -165,6 +194,8 @@ Prefer Firefox's own tab tray on your phone? Turn off **Use the sidebar on phone
 
 #### Search and the address bar
 - A pop-up search bar with suggestions, search engines, your copied link, QR scanning and voice search.
+- **Open tabs come first** in the Search Pop-up, each naming its Space.
+- **Share** the page from the Address Bar's navigation row.
 - The address bar sits in the Sidebar, so the page gets the whole screen. Prefer Firefox's toolbar? Switch it in any mode that can show it.
 - Swipe the address bar up for a new tab, or sideways to switch tabs.
 
@@ -176,6 +207,9 @@ Prefer Firefox's own tab tray on your phone? Turn off **Use the sidebar on phone
 - **Darkest theme:** Firefox's black OLED theme, with your Space colour kept as the accent.
 - A full-screen mode that hides Android's status and navigation bars.
 - Row size, accent colour, animations and haptics.
+- **Rounded page corners**, 0–24dp.
+- **Find any setting** with Fenix's settings search, and **Updates & notes** in Sideraven Settings.
+- **Icons across Sideraven Settings.**
 - App icons, including a few made just for Sideraven.
 - **Backup:** save your Spaces, Essentials, pinned tabs and settings to a file, and restore them on another device.
 
@@ -206,7 +240,6 @@ Prefer Firefox's own tab tray on your phone? Turn off **Use the sidebar on phone
 |---|---|
 | GitHub Releases | [![Latest release](https://img.shields.io/github/v/release/Dweep4269/sideraven?labelColor=1B264F&color=EDF67D)](https://github.com/Dweep4269/sideraven/releases/latest) |
 | Obtainium | Tracks GitHub Releases: add `https://github.com/Dweep4269/sideraven` |
-| IzzyOnDroid | Not for now |
 | Google Play | Not planned |
 
 ### Install
@@ -263,7 +296,7 @@ The add-ons that work in Iceraven work in Sideraven. Iceraven offers a longer li
 <details>
 <summary><b>Why isn't it on Google Play?</b></summary>
 
-Sideraven is a small, independent project, and GitHub Releases with Obtainium covers updates. An IzzyOnDroid listing is planned once 1.0 settles.
+Not planned. Sideraven is a small, independent project, and GitHub Releases with Obtainium covers updates.
 </details>
 
 <details>

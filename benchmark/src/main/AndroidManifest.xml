@@ -6,5 +6,8 @@
 
     <queries>
         <package android:name="org.mozilla.fenix" />
+        <!-- SIDERAVEN-HOOK: the profile generator may target the release or the dev package. -->
+        <package android:name="app.sideraven.browser" />
+        <package android:name="app.sideraven.browser.debug" />
     </queries>
 </manifest>

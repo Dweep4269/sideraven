@@ -14,6 +14,8 @@
     <string name="sideraven_section_show_less">Show less</string>
     <!-- Synced Tabs, in the Sidebar or the Main Menu: opens the tabs open on the user's other devices. -->
     <string name="sideraven_synced_tabs">Synced tabs</string>
+    <!-- The Address Bar's Share button, and the share sheet's title: shares the current page. -->
+    <string name="sideraven_share_page">Share page</string>
     <!-- Sidebar Controls: opens a new tab in the current Browsing Mode. -->
     <string name="sideraven_new_tab">New tab</string>
     <!-- TalkBack actions on the Sidebar Address Bar, for its sideways swipes. -->
@@ -30,10 +32,10 @@
     <string name="sideraven_button_synced_tabs">Synced tabs</string>
     <string name="sideraven_button_change_mode">Change mode</string>
     <string name="sideraven_button_move_address">Move address bar</string>
-    <string name="sideraven_button_in_menu">In the ⋮ menu</string>
+    <string name="sideraven_button_in_menu">In the main menu</string>
     <string name="sideraven_group_tab_list">Tab list</string>
     <!-- Tab List Direction: the Tab List grows down from the top, or up from the bottom by the address bar. -->
-    <string name="sideraven_settings_tab_list_direction">Tabs start from</string>
+    <string name="sideraven_settings_tab_list_direction">Tab list direction</string>
     <string name="sideraven_settings_spaces_shown">Spaces shown as</string>
     <string name="sideraven_settings_spaces_shown_summary">The Header shows the current Space\'s name above its pinned tabs; swipe it to change Space.</string>
     <string name="sideraven_spaces_header">Header</string>
@@ -42,13 +44,13 @@
     <string name="sideraven_next_space">Next Space</string>
     <string name="sideraven_tab_list_top_down">Top</string>
     <string name="sideraven_tab_list_bottom_up">Bottom</string>
-    <string name="sideraven_tab_list_bottom_up_summary">Newest tabs by the address bar, within thumb reach</string>
-    <string name="sideraven_settings_new_tab_position">New tabs appear</string>
+    <string name="sideraven_tab_list_bottom_up_summary">Newest tabs by the address bar, at the bottom</string>
+    <string name="sideraven_settings_new_tab_position">New tab position</string>
     <string name="sideraven_settings_close_every">Close button on every tab</string>
     <string name="sideraven_settings_close_every_off">Only on the selected tab</string>
     <string name="sideraven_layout_top_caption">Address bar at the top of the page</string>
     <string name="sideraven_layout_sidebar_caption">Address bar at the bottom of the sidebar</string>
-    <string name="sideraven_animations_full_summary">Everything moves</string>
+    <string name="sideraven_animations_full_summary">All animations play</string>
     <string name="sideraven_animations_reduced_summary">Fades only, nothing moves</string>
     <string name="sideraven_animations_off_summary">Nothing animates</string>
     <!-- Settings, Look and feel: the Sidebar's colours. -->
@@ -62,11 +64,11 @@
     <string name="sideraven_full_screen_status_summary">Swipe down from the top to see the status bar for a moment</string>
     <string name="sideraven_full_screen_both_summary">Swipe in from the top or bottom edge to see the bars for a moment</string>
     <string name="sideraven_settings_space_themes">Space themes</string>
-    <string name="sideraven_settings_space_themes_summary">Tint the sidebar with each space’s colours, as Zen does</string>
+    <string name="sideraven_settings_space_themes_summary">Tint the sidebar with each Space\'s colour</string>
     <string name="sideraven_settings_address_swipe_new_tab">Swipe up for a new tab</string>
     <string name="sideraven_settings_address_swipe_tabs">Swipe sideways to switch tabs</string>
     <string name="sideraven_settings_toolbar_tab_buttons">Tab counter and New tab in the toolbar</string>
-    <string name="sideraven_settings_toolbar_tab_buttons_summary">Keep Firefox’s tab counter and New tab button in the toolbar, as well as in the Sidebar</string>
+    <string name="sideraven_settings_toolbar_tab_buttons_summary">Show the tab counter and New tab button in the toolbar as well as the Sidebar</string>
     <!-- Browsing Mode Switch in Sidebar Controls. -->
     <string name="sideraven_switch_to_private">Private browsing</string>
     <string name="sideraven_switch_to_normal">Leave private browsing</string>
@@ -91,16 +93,21 @@
     <string name="sideraven_inactive_show">Show %d inactive tabs</string>
     <!-- Settings: show or hide the Inactive Tabs Section in the Sidebar. -->
     <string name="sideraven_settings_inactive">Show inactive tabs</string>
-    <string name="sideraven_settings_inactive_summary">Tabs you haven’t used in a while, at the end of the list</string>
+    <string name="sideraven_settings_inactive_summary">Tabs you haven\'t used in a while, at the end of the list</string>
     <string name="sideraven_mute_tab">Mute tab</string>
     <string name="sideraven_unmute_tab">Unmute tab</string>
     <string name="sideraven_playing_audio">Playing audio</string>
     <string name="sideraven_muted">Muted</string>
+    <!-- The Sidebar media controls (ticket 31). The row names the track; these are the controls' spoken names. -->
+    <string name="sideraven_media_play">Play %1$s</string>
+    <string name="sideraven_media_pause">Pause %1$s</string>
+    <string name="sideraven_media_previous">Previous track</string>
+    <string name="sideraven_media_next">Next track</string>
     <!-- Tab Context Menu: pins the tab's URL to the Essentials Section. -->
     <string name="sideraven_pin_essential">Pin to Essentials</string>
     <!-- Why pinning is unavailable. %d is the Essentials Cap (12). -->
     <string name="sideraven_essentials_full">Essentials are full (%d max). Unpin one first.</string>
-    <string name="sideraven_essentials_private">Private tabs can’t be pinned to Essentials</string>
+    <string name="sideraven_essentials_private">Private tabs can\'t be pinned to Essentials</string>
     <string name="sideraven_essentials_already">Already in Essentials</string>
     <!-- Essential menu. -->
     <string name="sideraven_unpin_essential">Unpin</string>
@@ -109,6 +116,11 @@
     <string name="sideraven_essential_not_open">Not open</string>
     <!-- Accessibility label for the Essentials Section. -->
     <string name="sideraven_essentials">Essentials</string>
+    <string name="sideraven_group_pinned">Pinned tabs</string>
+    <string name="sideraven_settings_essential_tap">Essential tap</string>
+    <string name="sideraven_settings_pinned_tap">Pinned Tab tap</string>
+    <string name="sideraven_tap_reopen">Reopen the pinned page</string>
+    <string name="sideraven_tap_resume">Resume where it was</string>
     <!-- Empty Essentials drop zone shown while a tab is dragged. -->
     <string name="sideraven_essentials_drop_here">Drop here to pin</string>
     <!-- Toggle: switches the Sidebar to Persistent Mode (full width, with titles). -->
@@ -160,7 +172,7 @@
     <string name="sideraven_spaces">Spaces</string>
     <!-- Pinned Tabs: Tab Context Menu entry, refusals, and accessibility state. -->
     <string name="sideraven_pin_space">Pin to space</string>
-    <string name="sideraven_space_pin_private">Private tabs can’t be pinned</string>
+    <string name="sideraven_space_pin_private">Private tabs can\'t be pinned</string>
     <string name="sideraven_space_pin_already">Already pinned in this space</string>
     <string name="sideraven_pinned_tab">Pinned</string>
     <!-- Empty pinned block shown while a tab is dragged. -->
@@ -221,20 +233,20 @@
     <string name="sideraven_zen_desktop">On Zen desktop</string>
     <string name="sideraven_zen_checking">Checking your account…</string>
     <string name="sideraven_zen_signed_out">Sign in to Firefox Sync first</string>
-    <string name="sideraven_zen_nothing_from_desktop">Zen hasn’t synced Spaces from desktop yet. In Zen, turn on syncing Spaces.</string>
+    <string name="sideraven_zen_nothing_from_desktop">Zen hasn\'t synced Spaces from desktop yet. In Zen, turn on syncing Spaces.</string>
     <!-- %1$d Spaces, %2$d pinned tabs, %3$d Essentials on desktop. -->
     <string name="sideraven_zen_desktop_has">%1$d spaces, %2$d pinned tabs, %3$d Essentials</string>
     <string name="sideraven_zen_error_keys">Your account has no Sync keys yet. Sync once from Firefox or Zen first.</string>
-    <string name="sideraven_zen_error_network">Couldn’t reach Firefox Sync. Check your connection.</string>
+    <string name="sideraven_zen_error_network">Couldn\'t reach Firefox Sync. Check your connection.</string>
     <string name="sideraven_zen_error_sign_in">Firefox Sync needs you to sign in again</string>
     <string name="sideraven_zen_error_other">Something went wrong reading your Zen data</string>
     <string name="sideraven_zen_sync_summary">Sync spaces, pinned tabs, folders and Essentials with Zen Browser</string>
     <string name="sideraven_zen_from_tablet">From this tablet</string>
     <!-- First Sync: the choice made the first time Zen Sync is turned on. -->
     <string name="sideraven_zen_first_title">First sync with Zen</string>
-    <string name="sideraven_zen_first_keep">Keep separate: get Zen’s spaces and keep this tablet’s apart</string>
-    <string name="sideraven_zen_first_replace">Replace: use Zen’s spaces and Essentials instead of this tablet’s</string>
-    <string name="sideraven_zen_first_merge">Merge: combine both and add this tablet’s spaces to Zen. You’ll confirm first.</string>
+    <string name="sideraven_zen_first_keep">Keep separate: get Zen\'s spaces and keep this tablet\'s apart</string>
+    <string name="sideraven_zen_first_replace">Replace: use Zen\'s spaces and Essentials instead of this tablet\'s</string>
+    <string name="sideraven_zen_first_merge">Merge: combine both and add this tablet\'s spaces to Zen. You\'ll confirm first.</string>
     <string name="sideraven_zen_first_start">Start</string>
     <string name="sideraven_zen_first_sync_running">Syncing with Zen…</string>
     <string name="sideraven_zen_first_sync_done">Synced with Zen</string>
@@ -255,11 +267,11 @@
     <string name="sideraven_zen_what_essentials">Essentials</string>
     <string name="sideraven_zen_what_colours">Share space colours with Zen</string>
     <!-- Local Space: the Edit Space option shown while Zen Sync is on. -->
-    <string name="sideraven_space_local">Don’t sync this space</string>
+    <string name="sideraven_space_local">Don\'t sync this space</string>
     <string name="sideraven_space_local_summary">Keep it on this tablet only. A copy already on Zen stays there.</string>
     <!-- Added to delete confirmations while Zen Sync is on. -->
     <string name="sideraven_zen_delete_reaches">Also removes it from your other devices.</string>
-    <string name="sideraven_zen_error_newer">Zen uses a newer sync format. Sideraven is showing your desktop data but won’t change it until it’s updated.</string>
+    <string name="sideraven_zen_error_newer">Zen uses a newer sync format. Sideraven is showing your desktop data but won\'t change it until it\'s updated.</string>
     <!-- The Sidebar Address Bar. -->
     <string name="sideraven_address">Address</string>
     <string name="sideraven_address_placeholder">Search or enter address</string>
@@ -273,9 +285,11 @@
     <string name="sideraven_address_unavailable">Unavailable</string>
     <!-- Search Pop-up: the row that opens Fenix's home page instead (new tabs). -->
     <string name="sideraven_search_open_home">Open home page</string>
+    <!-- Search Pop-up: the row that navigates directly to address-like text (ticket 53). -->
+    <string name="sideraven_search_go_to">Go to %1$s</string>
     <!-- Settings: what New Tab opens. -->
     <string name="sideraven_settings_new_tab">New tab opens</string>
-    <string name="sideraven_settings_sleep_timer">Put unused tabs to sleep after</string>
+    <string name="sideraven_settings_sleep_timer">Sleep after</string>
     <string name="sideraven_sleep_off">Never</string>
     <string name="sideraven_sleep_15m">15 minutes</string>
     <string name="sideraven_sleep_30m">30 minutes</string>
@@ -287,9 +301,44 @@
     <!-- Sideraven Settings: its entry in Settings and the screen's title. -->
     <string name="sideraven_settings_title">Sideraven</string>
     <string name="sideraven_settings_entry_summary">Sidebar, tabs, Essentials and Zen Sync</string>
-    <string name="sideraven_settings_narrow">The sidebar is off on this screen. To use it, turn on “Use the sidebar on phones” under Sidebar.</string>
+    <string name="sideraven_settings_narrow">The sidebar is off on this screen. Turn on \"Use the sidebar on phones\" under Sidebar.</string>
+    <!-- First-run tour (ticket 34): three steps, replayed from Sideraven Settings. -->
+    <string name="sideraven_tour_label">Sideraven</string>
+    <string name="sideraven_tour_skip">Skip</string>
+    <string name="sideraven_tour_back">Back</string>
+    <string name="sideraven_tour_next">Next</string>
+    <string name="sideraven_tour_start">Start browsing</string>
+    <string name="sideraven_tour_replay">Replay the tour</string>
+    <string name="sideraven_tour_replay_summary">Spaces, Essentials and the sidebar modes</string>
+    <string name="sideraven_tour_spaces_title">Spaces keep tabs apart</string>
+    <string name="sideraven_tour_spaces_body">Give work, study and everything else their own Space. Each Space keeps its own tabs and pinned sites, so switching doesn\'t mix them up.</string>
+    <string name="sideraven_tour_spaces_body_phone">Give work, study and everything else their own Space. Each Space keeps its own tabs and pinned sites; switch between them from the sidebar.</string>
+    <string name="sideraven_tour_essentials_title">Essentials are always there</string>
+    <string name="sideraven_tour_essentials_body">Pin the sites you open all day. They sit above every Space\'s tabs, one tap away.</string>
+    <string name="sideraven_tour_essentials_body_phone">Pin the sites you open all day. They sit above the tab list, one tap away.</string>
+    <string name="sideraven_tour_modes_title">A sidebar that fits your screen</string>
+    <string name="sideraven_tour_modes_body">Expanded keeps the sidebar out with titles, Collapsed shows icons only, and Compact opens it when you need it. Choose the mode in Sideraven Settings.</string>
+    <string name="sideraven_tour_modes_body_phone">On a phone, the sidebar can be Collapsed (icons only) or Compact (opens when you need it). Turn it on in Sideraven Settings.</string>
+    <!-- Updates & notes (tickets 36 and 37): the update check and the in-app changelog, one sheet. -->
+    <string name="sideraven_updates_label">Sideraven</string>
+    <string name="sideraven_updates_title">Updates &amp; notes</string>
+    <string name="sideraven_updates_on_version">You\'re on %1$s</string>
+    <string name="sideraven_updates_new_version">Sideraven %1$s is out</string>
+    <string name="sideraven_updates_notes_title">What\'s new in %1$s</string>
+    <string name="sideraven_updates_notes_missing">The notes for this version aren\'t available.</string>
+    <string name="sideraven_updates_checking">Checking for updates…</string>
+    <string name="sideraven_updates_up_to_date">You\'re up to date.</string>
+    <string name="sideraven_updates_failed">Couldn\'t check for updates.</string>
+    <string name="sideraven_updates_check">Check for updates</string>
+    <string name="sideraven_updates_get">Get the update</string>
+    <string name="sideraven_updates_release_page">Release page</string>
+    <string name="sideraven_updates_open_failed">Couldn\'t open the link.</string>
+    <string name="sideraven_updates_dismiss">Got it</string>
+    <string name="sideraven_updates">Updates &amp; notes</string>
+    <string name="sideraven_updates_summary">Check for updates and read the notes</string>
+    <string name="sideraven_updates_available_summary">Version %1$s is out</string>
     <!-- Settings > Sync: the link to Zen Sync, which lives in Sideraven Settings. -->
-    <string name="sideraven_zen_sync_link_summary">Set up in Sideraven settings</string>
+    <string name="sideraven_zen_sync_link_summary">Set up in Sideraven Settings</string>
     <!-- Address Bar Layout: the setting, its choices, and the layout button in the Sidebar. -->
     <string name="sideraven_settings_layout">Layout</string>
     <string name="sideraven_layout_top">Sidebar and toolbar</string>
@@ -308,10 +357,10 @@
     <!-- Sideraven Settings: the Search Pop-up section and its dismiss rules. -->
     <string name="sideraven_settings_popup">Search pop-up</string>
     <string name="sideraven_settings_popup_keyboard">Close when the keyboard hides</string>
-    <string name="sideraven_settings_popup_keyboard_summary">Only if you haven’t typed anything</string>
+    <string name="sideraven_settings_popup_keyboard_summary">Only if you haven\'t typed anything</string>
     <string name="sideraven_settings_popup_outside">Close when you tap outside it</string>
     <!-- Read out for a Sleeping tab, Essential or Pinned Tab (Unloaded; reloads when opened). -->
-    <string name="sideraven_asleep">Asleep</string>
+    <string name="sideraven_asleep">Sleeping</string>
     <!-- Context menus: put every other tab of this kind to sleep (Unload Others). -->
     <string name="sideraven_unload_others">Unload others</string>
     <!-- Sideraven Settings, Sidebar section: its width in Persistent Mode. -->
@@ -353,7 +402,7 @@
     <string name="sideraven_backup_too_new">That backup is from a newer Sideraven. Update Sideraven, then try again.</string>
     <string name="sideraven_group_phone">Phones</string>
     <string name="sideraven_settings_phone_sidebar">Use the sidebar on phones</string>
-    <string name="sideraven_settings_phone_sidebar_summary">Replaces the tab tray. It starts hidden behind a handle.</string>
+    <string name="sideraven_settings_phone_sidebar_summary">Replaces the Tab Tray. It starts hidden behind a handle.</string>
     <string name="sideraven_group_opening">Opening the sidebar</string>
     <string name="sideraven_group_rows">Tab height</string>
     <string name="sideraven_group_closing">Closing tabs</string>
@@ -367,7 +416,13 @@
     <string name="sideraven_search_voice">Search by voice</string>
     <string name="sideraven_animations_full">Full</string>
     <string name="sideraven_settings_frame">Rounded corners</string>
-    <string name="sideraven_settings_frame_summary">Round the page’s corners beside the sidebar</string>
+    <string name="sideraven_settings_frame_summary">Round the page\'s corners beside the sidebar</string>
+    <!-- The frame's corner radius (ticket 29): the row's summary shows the value in dp. -->
+    <string name="sideraven_settings_corner_radius">Corner radius</string>
+    <string name="sideraven_settings_wallpapers">Transparent bars over wallpapers</string>
+    <string name="sideraven_settings_wallpapers_summary">The bars let the wallpaper show through. Off keeps them solid.</string>
+    <string name="sideraven_settings_hide_buttons">Hide the buttons while scrolling</string>
+    <string name="sideraven_settings_hide_buttons_summary">The row under the address bar hides while the Tab List scrolls.</string>
     <string name="sideraven_animations_reduced">Reduced</string>
     <string name="sideraven_animations_off">Off</string>
     <string name="sideraven_settings_haptics_summary">A light buzz when you drag, drop or long-press</string>
@@ -375,7 +430,7 @@
     <string name="sideraven_essentials_three">3</string>
     <string name="sideraven_essentials_four">4</string>
     <string name="sideraven_essentials_five">5</string>
-    <string name="sideraven_settings_swipe_close_summary">Swipe a tab toward the edge</string>
+    <string name="sideraven_settings_swipe_close_summary">A sideways scroll no longer closes a tab</string>
     <!-- Sideraven Settings, New tabs section: where new tabs appear in the Tab List. -->
     <string name="sideraven_new_tab_top">Top</string>
     <string name="sideraven_new_tab_bottom">Bottom</string>
@@ -397,8 +452,11 @@
     <string name="sideraven_send_to_desktop_uploaded">Uploaded. Zen will open the copy when desktop next syncs.</string>
     <string name="sideraven_send_to_desktop_queued">Copy queued for retry. Check Zen Sync and enable zen.spaces-sync.normal-tabs on desktop.</string>
     <string name="sideraven_send_to_desktop_unavailable">Could not queue this tab. Check Zen Sync and use a shared Space.</string>
+    <string name="sideraven_remove_send">Remove</string>
+    <string name="sideraven_jump_to_active">Go to the active tab</string>
+    <string name="sideraven_zen_sync_normal_tabs">Send to desktop and Desktop Tabs need zen.spaces-sync.normal-tabs turned on in Zen on the desktop.</string>
     <string name="sideraven_zen_desktop_tabs_off">Desktop isn\'t sharing open tabs</string>
-    <string name="sideraven_zen_desktop_tabs_off_summary">To see them here, turn on zen.spaces-sync.normal-tabs in Zen’s about:config</string>
+    <string name="sideraven_zen_desktop_tabs_off_summary">To see them here, turn on zen.spaces-sync.normal-tabs in Zen\'s about:config</string>
 
     <!-- App icon picker: Sideraven's featured icons. "Classic" is the lime and indigo logo, kept as a choice for builds whose default differs; "Teal and purple" is a purple raven on teal (the first Sideraven logo); "Black and white" is a dark raven on grey; "A Short Hike" names the game it is drawn after. -->
     <string name="sideraven_app_icon_classic">Classic</string>

@@ -7,9 +7,11 @@ package pt.dweep.sideraven
 import android.graphics.Bitmap
 import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.state.BrowserState
+import mozilla.components.browser.state.state.MediaSessionState
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.state.isActive
 import mozilla.components.concept.engine.mediasession.MediaSession
+import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
 
 /** The screens the Sidebar can appear on. Everything else (settings, history, …) is [Other]. */
 enum class SidebarScreen {
@@ -69,6 +71,7 @@ enum class SidebarScreen {
  * @property controlPlaces The Control Place of each Optional Control.
  * @property arranging Whether Arrange Mode is on (Collapsed Mode only).
  * @property arranged The sizes set in Arrange Mode for this orientation.
+ * @property media The tab playing media, with the media row's controls; null when nothing plays.
  */
 data class SidebarUiState(
     val isVisible: Boolean,
@@ -96,6 +99,10 @@ data class SidebarUiState(
     val syncProblem: Boolean = false,
     val zenSyncOn: Boolean = false,
     val desktopSendingOn: Boolean = false,
+    /** What tapping an Essential does (Sideraven Settings): reopen its pinned page, or resume. */
+    val essentialTap: PinTapAction = PinTapAction.Reopen,
+    /** What tapping a Pinned Tab does (Sideraven Settings). */
+    val pinnedTap: PinTapAction = PinTapAction.Resume,
     val address: SidebarAddress? = null,
     val layout: AddressBarLayout = AddressBarLayout.Top,
     val chosenLayout: AddressBarLayout = AddressBarLayout.Top,
@@ -108,18 +115,20 @@ data class SidebarUiState(
     val spacePinBlock: PinResult? = null,
     val pinnedRows: List<SidebarPinnedRow> = emptyList(),
     val folders: List<SidebarFolder> = emptyList(),
+    /** The tab playing media and the media row's controls, or null when nothing plays. */
+    val media: SidebarMedia? = null,
 ) {
     /**
      * The Sidebar Controls, in order. The row and the Collapsed column draw from this; the column
      * also leaves out the layout button while a mode change is still widening or narrowing the Sidebar.
      */
-    val controls: List<SidebarControlKind> get() = sidebarControls(nextMode, layoutMovable, controlPlaces)
+    val controls: List<SidebarControlKind> = sidebarControls(nextMode, layoutMovable, controlPlaces)
 
     /** Every tab in the Tab List, active and inactive. */
-    val allTabs: List<SidebarTab> get() = tabs + inactive?.tabs.orEmpty()
+    val allTabs: List<SidebarTab> = tabs + inactive?.tabs.orEmpty()
 
     /** The Space whose tabs are shown, or null when Spaces don't apply. */
-    val currentSpace: SidebarSpace? get() = spaces.firstOrNull { it.isCurrent }
+    val currentSpace: SidebarSpace? = spaces.firstOrNull { it.isCurrent }
 
     companion object {
         val Hidden = SidebarUiState(isVisible = false, isPrivate = false, tabs = emptyList())
@@ -147,8 +156,105 @@ data class SidebarTab(
     val sleeping: Boolean = false,
 )
 
+/**
+ * The tab whose media session the Sidebar's media row controls, independent of the tab on screen.
+ *
+ * @property tabId The tab with the session.
+ * @property title The track's title, or the tab's when the session names none.
+ * @property artist The track's artist, when the session names one.
+ * @property isPlaying Whether the session plays; the row's button shows Pause when true.
+ * @property canNext Whether the session advertises a next track.
+ * @property canPrevious Whether the session advertises a previous track.
+ * @property artwork The album art, when the session names one.
+ * @property icon The tab's favicon, the fallback behind the blurred art.
+ */
+data class SidebarMedia(
+    val tabId: String,
+    val title: String,
+    val artist: String?,
+    val isPlaying: Boolean,
+    val canNext: Boolean,
+    val canPrevious: Boolean,
+    val artwork: (suspend () -> Bitmap?)? = null,
+    val icon: Bitmap? = null,
+)
+
 /** Whether content sits in a rounded frame beside the Sidebar: while it shows, if Rounded frame is on. */
 val SidebarUiState.framesContent: Boolean get() = isVisible && look.roundedFrame
+
+/**
+ * Whether the Auto-Hide tray must snap home instead of animating: Collapsed Mode's reveal overlay
+ * leaves composition with the reveal, cancelling the tray's slide-out half-way and leaving the Flap
+ * inside the page (issue #18). Auto-Hide keeps the overlay composed, so its own dismissal runs there.
+ */
+internal fun trayNeedsReset(
+    isVisible: Boolean,
+    mode: SidebarMode?,
+    revealed: Boolean,
+): Boolean = !isVisible || (mode == SidebarMode.Collapsed && !revealed)
+
+/**
+ * Where the Tab List lands when it opens (ticket 40): on the active tab's row when it has one;
+ * otherwise at the end new tabs arrive at, per "new tabs appear". [tabsStart] is the list index of
+ * the first ordinary tab; [bottomUp] flips which end "the new-tab end" sits at when tabs start at
+ * the top; with no ordinary tabs the end is the last item before the tab block.
+ */
+internal fun listScrollTarget(
+    activeIndex: Int?,
+    tabsCount: Int,
+    tabsStart: Int,
+    bottomUp: Boolean,
+    newTabsAtEnd: Boolean,
+): Int = when {
+    activeIndex != null -> tabsStart + activeIndex
+    newTabsAtEnd -> (tabsStart + tabsCount - 1).coerceAtLeast(0)
+    bottomUp -> tabsStart
+    else -> 0
+}
+
+/** Which way the active tab lies beyond the Tab List's viewport (the jump pill's arrow). */
+internal enum class ActiveOverflow { None, Above, Below }
+
+/**
+ * The jump pill's direction: [activeRow] left of the viewport shows an up arrow ([ActiveOverflow.Above]),
+ * right of it a down arrow; inside it, or with nothing to compare, [ActiveOverflow.None].
+ */
+internal fun activeOverflow(
+    activeRow: Int?,
+    firstVisible: Int?,
+    lastVisible: Int?,
+): ActiveOverflow = when {
+    activeRow == null || firstVisible == null || lastVisible == null -> ActiveOverflow.None
+    activeRow < firstVisible -> ActiveOverflow.Above
+    activeRow > lastVisible -> ActiveOverflow.Below
+    else -> ActiveOverflow.None
+}
+
+/**
+ * The buttons row's shown fraction after a scroll (ticket 42's rework): 1 shown, 0 gone. The
+ * finger's pixels over one row-height shrink or grow it; a still finger keeps it. It never returns
+ * on its own at the list's end — only an upward scroll (or reopening) brings it back.
+ */
+internal fun buttonsRowProgress(
+    progress: Float,
+    dy: Int,
+    rowHeightPx: Float,
+): Float =
+    when {
+        rowHeightPx <= 0f -> progress
+        else -> (progress - dy / rowHeightPx).coerceIn(0f, 1f)
+    }
+
+/**
+ * The room the Tab List keeps at its end for the buttons row (ticket 42): the row's shown pixels,
+ * and never less than [breatherPx]. The last tab's bottom therefore rides the row's top edge and
+ * comes to rest a breather above the sill once the row is hidden.
+ */
+internal fun listEndReserve(
+    progress: Float,
+    rowHeightPx: Float,
+    breatherPx: Float,
+): Float = maxOf(rowHeightPx * progress, breatherPx)
 
 /** How the Sidebar's rows look and behave (Sideraven Settings). */
 data class SidebarLook(
@@ -161,6 +267,11 @@ data class SidebarLook(
     val roundedFrame: Boolean = true,
     /** Whether the Tab List grows down from the top or up from the bottom (Tab List Direction). */
     val tabListDirection: TabListDirection = TabListDirection.TopDown,
+    /** Where new tabs appear in the Tab List ("new tabs appear"): the Tab List opens at that end
+     *  when the active tab is a pin or an Essential and has no row here. */
+    val newTabPosition: NewTabPosition = NewTabPosition.Top,
+    /** The buttons row hides while the Tab List scrolls (Sideraven Settings, on by default). */
+    val hideButtonsOnScroll: Boolean = true,
     /** Swiping the Sidebar Address Bar up opens a new tab. */
     val addressSwipeNewTab: Boolean = true,
     /** Swiping the Sidebar Address Bar sideways selects the next or previous tab. */
@@ -360,6 +471,25 @@ data class SidebarPinnedTab(
 /** A tab's audio indicator state. */
 enum class TabAudio { None, Playing, Muted }
 
+/** Play/pause for the media row: a playing session pauses; a paused one (or anything else) starts. */
+internal fun MediaSessionState.togglePlayPause() {
+    if (playbackState == MediaSession.PlaybackState.PLAYING) controller.pause() else controller.play()
+}
+
+/** The muted set after a tab's mute is tapped: added when it was unmuted, removed when muted. */
+internal fun Set<String>.toggledMute(
+    tabId: String,
+    wasMuted: Boolean,
+): Set<String> = if (wasMuted) this - tabId else this + tabId
+
+/** The played fraction for the media row, or null when the duration is unknown (ticket 56). */
+internal fun mediaProgress(position: Double, duration: Double): Float? =
+    if (duration <= 0.0 || duration.isNaN() || position.isNaN()) {
+        null
+    } else {
+        (position / duration).toFloat().coerceIn(0f, 1f)
+    }
+
 /**
  * Essentials per row in Persistent Mode. [EssentialsPerRow.Auto]: 1–3 Essentials stretch across
  * one row as larger tiles, 4 or more use 4 columns; a fixed
@@ -424,6 +554,7 @@ data class SidebarEssential(
  * @param addressBarLayout The chosen Address Bar Layout.
  * @param spaces Stored Spaces; null shows every tab (no Spaces).
  * @param pinnedLinks Pinned Tab id -> its open tab id.
+ * @param mutedTabIds Tabs muted from the Sidebar; Gecko never reports the mute back, so the UI keeps it.
  * @param pinnedIcons Favicons loaded for pinned URLs (used for Ghosts).
  */
 fun BrowserState.toSidebarUiState(
@@ -450,6 +581,7 @@ fun BrowserState.toSidebarUiState(
     sidebarWidth: SidebarWidth = SidebarWidth.Standard,
     sidebarSide: SidebarSide = SidebarSide.Left,
     sleepingTabIds: Set<String> = emptySet(),
+    mutedTabIds: Set<String> = emptySet(),
     foldedSpaces: String = "",
     pinnedLinks: Map<String, String> = emptyMap(),
     pinnedIcons: Map<String, Bitmap> = emptyMap(),
@@ -469,6 +601,9 @@ fun BrowserState.toSidebarUiState(
     val livePinLinks = pinnedLinks.filterValues { id -> tabs.any { it.id == id } }
     val listTabs =
         getNormalOrPrivateTabs(private = isPrivate)
+            // A Space's homepage is a real tab (an empty Space opens one) but not a Tab List entry,
+            // as in Fenix: the list may be empty while the homepage shows (ticket 44).
+            .filterNot { it.content.url.equals(ABOUT_HOME_URL, ignoreCase = true) }
             .filterNot { it.id in liveLinks.values }
             // Pinned Tabs' tabs live in the pinned block, never in the Tab List.
             .filterNot { it.id in livePinLinks.values }
@@ -497,15 +632,41 @@ fun BrowserState.toSidebarUiState(
             }.orEmpty()
     val pinnedById = pinnedList.associateBy { it.id }
 
+    // The media row follows the playing tab wherever it sits — another tab, another Space — so
+    // switching tabs or Spaces never loses the controls. A playing session wins over a paused one;
+    // among equals the tab on screen is preferred.
+    val media =
+        tabs
+            .asSequence()
+            .filter { it.content.private == isPrivate }
+            .mapNotNull { tab -> tab.mediaSessionState?.let { session -> tab to session } }
+            .filter { (_, session) ->
+                session.playbackState == MediaSession.PlaybackState.PLAYING ||
+                    session.playbackState == MediaSession.PlaybackState.PAUSED
+            }
+            .maxWithOrNull(compareBy({ it.second.playbackState }, { it.first.id == selectedTabId }))
+            ?.let { (tab, session) ->
+                SidebarMedia(
+                    tabId = tab.id,
+                    title = session.metadata?.title?.takeIf { it.isNotBlank() } ?: tab.content.title.ifBlank { tab.content.url },
+                    artist = session.metadata?.artist?.takeIf { it.isNotBlank() },
+                    isPlaying = session.playbackState == MediaSession.PlaybackState.PLAYING,
+                    canNext = session.features.contains(MediaSession.Feature.NEXT_TRACK),
+                    canPrevious = session.features.contains(MediaSession.Feature.PREVIOUS_TRACK),
+                    artwork = session.metadata?.getArtwork,
+                    icon = tab.content.icon,
+                )
+            }
+
     return SidebarUiState(
         isVisible = true,
         isPrivate = isPrivate,
         // Essential Tabs live in the Essentials Section, never in the Tab List.
-        tabs = activeTabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds) },
+        tabs = activeTabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds) },
         inactive =
             inactiveTabs
                 .takeIf { it.isNotEmpty() }
-                ?.let { tabs -> SidebarInactiveSection(tabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds) }, expanded = inactiveExpanded) },
+                ?.let { tabs -> SidebarInactiveSection(tabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds) }, expanded = inactiveExpanded) },
         // Only a synced Space's, never in private browsing (a Local Space has no desktop copy).
         desktopTabs =
             spacesShown?.current?.takeUnless { it.isLocal }
@@ -577,6 +738,7 @@ fun BrowserState.toSidebarUiState(
                 spacesShown == null -> PinResult.PrivateRefused
                 else -> null
             },
+        media = media,
     )
 }
 
@@ -623,6 +785,7 @@ private fun TabSessionState.isSleeping(
 private fun TabSessionState.toSidebarTab(
     selectedTabId: String?,
     sleepingTabIds: Set<String>,
+    mutedTabIds: Set<String>,
 ) =
     SidebarTab(
         id = id,
@@ -635,7 +798,7 @@ private fun TabSessionState.toSidebarTab(
             mediaSessionState.let { media ->
                 when {
                     media == null -> TabAudio.None
-                    media.muted -> TabAudio.Muted
+                    id in mutedTabIds || media.muted -> TabAudio.Muted
                     media.playbackState == MediaSession.PlaybackState.PLAYING -> TabAudio.Playing
                     else -> TabAudio.None
                 }
@@ -649,6 +812,9 @@ sealed interface SidebarIntent {
 
     /** The New Tab button in Sidebar Controls was tapped. */
     data object NewTab : SidebarIntent
+
+    /** The Share button was tapped: share the current page with Android's share sheet. */
+    data object Share : SidebarIntent
 
     /** A tab was closed by the Tab Close Gesture, the Tab Close Button or its accessibility action. */
     data class CloseTab(val tabId: String) : SidebarIntent
@@ -671,6 +837,15 @@ sealed interface SidebarIntent {
 
     /** The audio indicator was tapped: mute or unmute the tab. */
     data class ToggleMute(val tabId: String) : SidebarIntent
+
+    /** The media row's play/pause was tapped. */
+    data class MediaPlayPause(val tabId: String) : SidebarIntent
+
+    /** The media row's next-track was tapped. */
+    data class MediaNext(val tabId: String) : SidebarIntent
+
+    /** The media row's previous-track was tapped. */
+    data class MediaPrevious(val tabId: String) : SidebarIntent
 
     /** "Duplicate" from the Tab Context Menu. */
     data class DuplicateTab(val tabId: String) : SidebarIntent
@@ -727,6 +902,9 @@ sealed interface SidebarIntent {
     data class OpenDesktopTab(val url: String) : SidebarIntent
 
     data class SendToDesktop(val tabId: String) : SidebarIntent
+
+    /** Removes a queued send from the On desktop section's pending rows. */
+    data class RemoveDesktopSend(val id: String) : SidebarIntent
 
     /** Collapsed Mode's inactive-tabs icon: reveal the full Sidebar with the section open. */
     data object RevealInactiveSection : SidebarIntent
@@ -936,6 +1114,9 @@ class SidebarIntentHandler(
     private val switchBrowsingMode: (toPrivate: Boolean) -> Unit = {},
     private val moveTab: (tabId: String, targetTabId: String, placeAfter: Boolean) -> Unit = { _, _, _ -> },
     private val toggleMute: (tabId: String) -> Unit = {},
+    private val mediaPlayPause: (tabId: String) -> Unit = {},
+    private val mediaNext: (tabId: String) -> Unit = {},
+    private val mediaPrevious: (tabId: String) -> Unit = {},
     private val setAnimateModeChanges: (Boolean) -> Unit = {},
     private val setInactiveExpanded: (Boolean) -> Unit = {},
     private val closeTabs: (tabIds: List<String>) -> Unit = {},
@@ -973,7 +1154,9 @@ class SidebarIntentHandler(
     private val setArranging: (Boolean) -> Unit = {},
     private val setArrangedShare: (CollapsedSection, Float?) -> Unit = { _, _ -> },
     private val showBrowser: () -> Unit = {},
+    private val sharePage: () -> Unit = {},
     private val sendToDesktop: (spaceId: String, url: String, title: String) -> Unit = { _, _, _ -> },
+    private val removeDesktopSend: (id: String) -> Unit = {},
 ) {
     /** Handles [intent] for a Sidebar currently showing [state]. */
     fun handle(intent: SidebarIntent, state: SidebarUiState) {
@@ -995,6 +1178,7 @@ class SidebarIntentHandler(
                 }
                 dismissIfRevealed(state)
             }
+            SidebarIntent.Share -> sharePage()
             is SidebarIntent.CloseTab -> {
                 val wasLastTab = state.tabs.singleOrNull()?.id == intent.tabId
                 closeTab(intent.tabId)
@@ -1023,7 +1207,16 @@ class SidebarIntentHandler(
             is SidebarIntent.SelectEssential -> {
                 val essential = state.essentials.firstOrNull { it.url == intent.url } ?: return
                 val linked = essential.linkedTabId
-                if (linked != null && !state.isPrivate) selectTab(linked) else openEssential(essential.url, state.isPrivate)
+                when {
+                    // Private Mode opens its own tab, as before; a closed Essential opens at its URL.
+                    linked == null || state.isPrivate -> openEssential(essential.url, state.isPrivate)
+                    // Zen's default: an Essential reopens its pinned page like an app launcher.
+                    state.essentialTap == PinTapAction.Reopen -> {
+                        loadUrlInTab(essential.url, linked)
+                        selectTab(linked)
+                    }
+                    else -> selectTab(linked)
+                }
                 showBrowser()
                 dismissIfRevealed(state)
             }
@@ -1038,6 +1231,9 @@ class SidebarIntentHandler(
             // Moving down on screen = earlier in browser order, so place *before* the target.
             is SidebarIntent.MoveTab -> moveTab(intent.tabId, intent.targetTabId, !intent.movedDown)
             is SidebarIntent.ToggleMute -> toggleMute(intent.tabId)
+            is SidebarIntent.MediaPlayPause -> mediaPlayPause(intent.tabId)
+            is SidebarIntent.MediaNext -> mediaNext(intent.tabId)
+            is SidebarIntent.MediaPrevious -> mediaPrevious(intent.tabId)
             SidebarIntent.ToggleInactiveSection -> state.inactive?.let { setInactiveExpanded(!it.expanded) }
             SidebarIntent.ToggleDesktopTabs -> state.desktopTabs?.let { setDesktopTabsExpanded(!it.expanded) }
             is SidebarIntent.MoveFlap -> setFlapPosition(intent.position.coerceIn(0f, 1f))
@@ -1058,6 +1254,7 @@ class SidebarIntentHandler(
                     pt.dweep.sideraven.sync.desktopSendableUrl(tab.url)
                 ) sendToDesktop(space.id, tab.url, tab.title)
             }
+            is SidebarIntent.RemoveDesktopSend -> removeDesktopSend(intent.id)
             SidebarIntent.RevealInactiveSection -> {
                 setInactiveExpanded(true)
                 setRevealed(true)
@@ -1110,7 +1307,15 @@ class SidebarIntentHandler(
             is SidebarIntent.SelectPinnedTab -> {
                 val pin = state.pinned.firstOrNull { it.id == intent.pinId } ?: return
                 val linked = pin.linkedTabId
-                if (linked != null) selectTab(linked) else openPinnedTab(pin.id, pin.url)
+                when {
+                    // A pin whose tab is closed opens fresh at the pinned page either way.
+                    linked == null -> openPinnedTab(pin.id, pin.url)
+                    state.pinnedTap == PinTapAction.Reopen -> {
+                        loadUrlInTab(pin.url, linked)
+                        selectTab(linked)
+                    }
+                    else -> selectTab(linked)
+                }
                 showBrowser()
                 dismissIfRevealed(state)
             }
@@ -1171,6 +1376,10 @@ class SidebarIntentHandler(
         val target = switchSpace(spaceId)
         if (target != null) {
             selectTab(target)
+            // Fenix's home screen doesn't follow the selected tab: leave it for the browser, or
+            // the switch only repaints the homepage's continue card (ticket 44).
+            showBrowser()
+            dismissIfRevealed(state)
         } else {
             openSpaceHome()
             dismissIfRevealed(state)

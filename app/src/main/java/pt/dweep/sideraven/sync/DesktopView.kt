@@ -29,11 +29,14 @@ data class DesktopTab(
 
 /**
  * What Zen desktop had at the last sync, kept on this device only and never uploaded: its
- * Spaces in desktop's order, and each Space's open tabs (Desktop Tabs) when desktop shares them.
+ * Spaces in desktop's order, each Space's open tabs (Desktop Tabs) when desktop shares them, and
+ * whether the desktop advertises normal-tabs sync (`zen.spaces-sync.normal-tabs`) at all.
  */
 data class DesktopView(
     val spaces: List<DesktopSpace> = emptyList(),
     val tabs: Map<String, List<DesktopTab>> = emptyMap(),
+    /** The desktop's own `zen.spaces-sync.normal-tabs` flag, as read at the last sync. */
+    val normalTabs: Boolean = false,
 ) {
     /** Whether desktop shares its open (normal) tabs (Zen's `zen.spaces-sync.normal-tabs`). */
     val sharesOpenTabs: Boolean get() = tabs.isNotEmpty()
@@ -47,10 +50,14 @@ data class DesktopView(
                     tabs.forEach { (space, list) -> put(space, JSONArray(list.map { JSONObject().put("url", it.url).put("title", it.title).put("id", it.id ?: JSONObject.NULL) })) }
                 },
             )
+            .put("normalTabs", normalTabs)
             .toString()
 
     companion object {
-        fun of(snapshot: ZenSnapshot): DesktopView {
+        fun of(
+            snapshot: ZenSnapshot,
+            normalTabs: Boolean = false,
+        ): DesktopView {
             val order = snapshot.layout?.spaces.orEmpty()
             val spaces =
                 snapshot.records.filterIsInstance<ZenSpace>()
@@ -68,7 +75,7 @@ data class DesktopView(
                             .sortedBy { record -> order.rank(record.tabId) }
                             .map { DesktopTab(it.url, it.title?.takeIf { title -> title.isNotBlank() } ?: it.url, id = it.tabId) }
                     }
-            return DesktopView(spaces, tabs)
+            return DesktopView(spaces, tabs, normalTabs)
         }
 
         fun decode(text: String?): DesktopView {
@@ -85,6 +92,7 @@ data class DesktopView(
                         DesktopTab(it.optString("url"), it.optString("title"), id = ZenWire.string(it, "id"))
                     }
                 },
+                json.optBoolean("normalTabs", false),
             )
         }
     }
@@ -114,6 +122,16 @@ fun DesktopView.withPendingSends(sending: List<DesktopSendPreview>): Map<String,
 
 /** [id]'s place in this order; unlisted ids go last. */
 private fun List<String>.rank(id: String) = indexOf(id).let { if (it == -1) Int.MAX_VALUE else it }
+
+/**
+ * Whether Send to desktop can work: Zen Sync on and set up, sharing Spaces, and the desktop
+ * advertising normal-tabs sync. Nothing is offered when the desktop can't take the copy —
+ * a send that can only fail (a queue row that can't land) is worse than no send.
+ */
+fun desktopSendingEnabled(
+    settings: ZenSyncSettings,
+    desktop: DesktopView,
+): Boolean = settings.enabled && settings.firstSyncDone && settings.syncSpaces && desktop.normalTabs
 
 interface DesktopViewStore {
     val view: StateFlow<DesktopView>

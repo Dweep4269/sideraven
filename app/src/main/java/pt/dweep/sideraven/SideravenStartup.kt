@@ -28,6 +28,9 @@ object SideravenStartup {
     ): Job {
         val app = context.applicationContext
         return CoroutineScope(dispatcher).launch {
+            // The sleeping marks load first, so the Sidebar's first frame still finds them in
+            // place, but the read stays off the caller's thread (ticket 46's marks, 38's diet).
+            SidebarGate.sleepingTabs.value = SleepingTabsStore.load(app)
             pt.dweep.sideraven.sync.ZenBlobs.useFiles(app)
             stores(app)
         }

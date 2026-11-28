@@ -57,8 +57,7 @@ class ZenSyncRunner(
     private val activeSends = java.util.concurrent.ConcurrentHashMap<Pair<String, String>, Job>()
 
     /** Explicit sends also work with automatic sync off. The phone tab is never modified. */
-    fun sendToDesktop(spaceId: String, url: String, title: String, onResult: (DesktopSendResult) -> Unit): Job {
-        val key = spaceId to url
+    fun sendToDesktop(spaceId: String, url: String, title: String, onResult: (DesktopSendResult) -> Unit): Job {        val key = spaceId to url
         // A repeated tap retries the same operation rather than creating another row or copy.
         activeSends[key]?.takeIf { it.isActive }?.let { return it }
         val request = previews.value.firstOrNull { it.spaceId == spaceId && it.url == url }
@@ -110,6 +109,17 @@ class ZenSyncRunner(
         job.invokeOnCompletion { activeSends.remove(key, job) }
         return job
     }
+
+    /** Removes a queued send (its pending row in On desktop). Works with automatic sync off. */
+    fun removeDesktopSend(id: String): Job =
+        scope.launch {
+            mutex.withLock {
+                withContext(io) {
+                    zenSync.removeDesktopSend(id)
+                    refreshSendPreviews()
+                }
+            }
+        }
 
     /** Called on IO under the sync mutex; restore queued rows and clear completed uploads. */
     private fun refreshSendPreviews() {

@@ -68,15 +68,19 @@ class HomeNavigationBar(
                 val edgeToEdgeColors = colors.withEdgeToEdgeToolbarColors()
                 MaterialTheme(
                     colorScheme =
-                        when {
-                            !hasWallpaperBackground -> colors
-                            settings.enableUniversalEdgeToEdgeWallpapers ->
-                                colors.copy(
-                                    surface = Color.Transparent,
-                                    onSurface = WallpaperTheme.onWallpaper,
-                                )
-                            else -> edgeToEdgeColors
-                        }
+                        // SIDERAVEN-HOOK: the bottom bar takes the Sidebar's frame colour, like the toolbar above it
+                        pt.dweep.sideraven.SidebarToolbarColors.scheme(
+                            when {
+                                !hasWallpaperBackground -> colors
+                                settings.enableUniversalEdgeToEdgeWallpapers ->
+                                    colors.copy(
+                                        surface = Color.Transparent,
+                                        onSurface = WallpaperTheme.onWallpaper,
+                                    )
+                                else -> edgeToEdgeColors
+                            },
+                        ),
+                    // SIDERAVEN-HOOK-END
                 ) {
                     NavigationBar(
                         actions = uiState.displayState.navigationActions,

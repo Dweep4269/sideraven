@@ -53,6 +53,12 @@ class AutoSleepTest {
     }
 
     @Test
+    fun `WHEN a sleeping tab no longer exists THEN the next restore prunes it`() {
+        assertEquals(setOf("kept"), AutoSleep.pruned(setOf("kept", "closed"), setOf("kept", "other")))
+        assertEquals(emptySet<String>(), AutoSleep.pruned(emptySet(), setOf("kept")))
+    }
+
+    @Test
     fun `THEN the Sleep Timer is 30 minutes until changed in Sideraven Settings`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = InMemorySidebarModeStore()

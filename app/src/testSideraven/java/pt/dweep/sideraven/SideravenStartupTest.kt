@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,5 +34,24 @@ class SideravenStartupTest {
         assertTrue(loaded.any { it === PreferencesEssentialsRepository.get(context) })
         assertTrue(loaded.any { it === Spaces.get(context) })
         assertTrue(loaded.any { it === PreferencesSidebarModeStore.get(context) })
+    }
+
+    @Test
+    fun `WHEN the app starts THEN the sleeping marks load on the background dispatcher, not the caller's thread`() {
+        SleepingTabsStore.save(context, setOf("a", "b"))
+        SidebarGate.sleepingTabs.value = emptySet()
+        val scheduler = TestCoroutineScheduler()
+        val job = SideravenStartup.preload(context, StandardTestDispatcher(scheduler))
+
+        assertEquals(
+            "the caller's thread must not read the sleeping set",
+            emptySet<String>(),
+            SidebarGate.sleepingTabs.value,
+        )
+
+        scheduler.advanceUntilIdle()
+        runBlocking { job.join() }
+
+        assertEquals(setOf("a", "b"), SidebarGate.sleepingTabs.value)
     }
 }

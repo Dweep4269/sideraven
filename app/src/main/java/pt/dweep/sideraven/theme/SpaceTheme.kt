@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -100,3 +101,30 @@ fun sidebarFill(level: SidebarFill): Color {
 /** The frame's background: the Space theme's gradient, else the surface colour. */
 @Composable
 fun Modifier.frameBackground(): Modifier = LocalFrameTint.current?.let { background(it.brush) } ?: background(MaterialTheme.colorScheme.surface)
+
+/**
+ * The frame's gradient aligned to where this piece sits in it (ticket 45): [topInFramePx] of
+ * [frameHeightPx], plus [slidePx] of travel, gives the exact colour of the frame behind the piece
+ * — so a small piece that has to cover what scrolls under it (the buttons row over the Tab List)
+ * is indistinguishable from the frame. Falls back to the surface where there is no frame theme.
+ */
+@Composable
+fun Modifier.frameAlignedBackground(
+    topInFramePx: () -> Float,
+    frameHeightPx: () -> Float,
+    slidePx: () -> Float = { 0f },
+): Modifier {
+    val tint = LocalFrameTint.current ?: return background(MaterialTheme.colorScheme.surface)
+    return drawBehind {
+        val frame = frameHeightPx()
+        if (frame > 0f) {
+            val top = ((topInFramePx() + slidePx()) / frame).coerceIn(0f, 1f)
+            val bottom = (top + size.height / frame).coerceIn(top, 1f)
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(lerp(tint.top, tint.bottom, top), lerp(tint.top, tint.bottom, bottom)),
+                ),
+            )
+        }
+    }
+}

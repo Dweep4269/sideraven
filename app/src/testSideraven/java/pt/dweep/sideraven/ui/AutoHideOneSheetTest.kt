@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,9 +42,11 @@ class AutoHideOneSheetTest {
         )
 
     @Test
-    fun `WHEN the Sidebar is hidden and revealed again THEN it is where it was, scrolled where it was`() {
+    fun `WHEN the Sidebar is hidden and revealed again THEN it opens on the active tab (ticket 40)`() {
         var revealed by mutableStateOf(true)
         composeRule.setContent { SideravenTheme { SidebarContent(state = state(revealed), onIntent = {}) } }
+        composeRule.waitForIdle()
+        // Scroll away from the active tab, then hide and reveal: the reveal lands on it again.
         composeRule.onNodeWithTag(SidebarTestTag.TAB_LIST).performScrollToIndex(30)
         composeRule.waitForIdle()
 
@@ -52,7 +55,41 @@ class AutoHideOneSheetTest {
         revealed = true
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithContentDescription("Tab 30").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Tab 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `WHEN the active tab is scrolled away THEN the jump pill shows, and it hides when the tab is back`() {
+        composeRule.setContent { SideravenTheme { SidebarContent(state = state(revealed = true), onIntent = {}) } }
+        composeRule.waitForIdle()
+        // The active tab is visible at open: no pill.
+        composeRule.onNodeWithContentDescription("Go to the active tab").assertDoesNotExist()
+
+        composeRule.onNodeWithTag(SidebarTestTag.TAB_LIST).performScrollToIndex(30)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Go to the active tab").assertExists()
+    }
+
+    @Test
+    fun `WHEN the active tab is below THEN the down pill sits above the buttons row (ticket 42)`() {
+        val bottomActive =
+            SidebarUiState(
+                isVisible = true,
+                isPrivate = false,
+                tabs = (1..40).map { SidebarTab("$it", "Tab $it", "https://$it.example", icon = null, isSelected = it == 40) },
+                mode = SidebarMode.AutoHide,
+                isRevealed = true,
+            )
+        composeRule.setContent { SideravenTheme { SidebarContent(state = bottomActive, onIntent = {}) } }
+        composeRule.waitForIdle()
+        // Opening lands on the active tab; go to the top so it lies below the viewport.
+        composeRule.onNodeWithTag(SidebarTestTag.TAB_LIST).performScrollToIndex(0)
+        composeRule.waitForIdle()
+
+        val pill = composeRule.onNodeWithContentDescription("Go to the active tab").fetchSemanticsNode().boundsInRoot
+        val row = composeRule.onNodeWithTag(SidebarTestTag.BUTTONS_ROW).fetchSemanticsNode().boundsInRoot
+        assertTrue("the pill (${pill.bottom}) should clear the row (${row.top})", pill.bottom <= row.top)
     }
 
     @Test

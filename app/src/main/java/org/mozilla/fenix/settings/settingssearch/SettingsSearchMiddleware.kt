@@ -74,7 +74,9 @@ class SettingsSearchMiddleware(
                         putBoolean("search_in_progress", true)
                     }
                 val fragmentId = searchItem.preferenceFileInformation.fragmentId
-                if (recentSettingsSearchesRepository != null) {
+                // SIDERAVEN-HOOK: provider-backed screens have no XML file for the recents proto to
+                // resolve on restore, so they are not kept as recent searches (ticket 35).
+                if (recentSettingsSearchesRepository != null && searchItem.preferenceFileInformation.xmlResourceId != null) {
                     scope.launch(dispatcher) {
                         recentSettingsSearchesRepository.addRecentSearchItem(searchItem)
                     }

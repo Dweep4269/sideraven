@@ -171,6 +171,13 @@ internal fun AddressBar(
                     enabled = address.canGoForward,
                     testTag = SidebarTestTag.ADDRESS_FORWARD,
                 ) { onIntent(SidebarIntent.GoForward) }
+                // Share, as in Fenix's menu navigation section: between Forward and Reload.
+                BarButton(
+                    iconRes = iconsR.drawable.mozac_ic_share_android_24,
+                    label = stringResource(R.string.sideraven_share_page),
+                    enabled = true,
+                    testTag = SidebarTestTag.ADDRESS_SHARE,
+                ) { onIntent(SidebarIntent.Share) }
                 if (!address.isHome) {
                     if (address.loading) {
                         BarButton(iconsR.drawable.mozac_ic_cross_24, stringResource(R.string.sideraven_address_stop), true, SidebarTestTag.ADDRESS_STOP) {

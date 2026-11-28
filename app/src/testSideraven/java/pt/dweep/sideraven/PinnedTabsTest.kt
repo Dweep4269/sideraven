@@ -68,6 +68,32 @@ class PinnedTabsTest {
     }
 
     @Test
+    fun `WHEN a linked Pinned Tab is tapped with the default choice THEN it resumes without loading`() {
+        add("mail")
+        handler.handle(SidebarIntent.PinToSpace("mail"), state())
+        val pin = state().pinned.single()
+        loaded.clear()
+
+        handler.handle(SidebarIntent.SelectPinnedTab(pin.id), state())
+
+        assertEquals("mail", store.state.selectedTabId)
+        assertTrue(loaded.isEmpty())
+    }
+
+    @Test
+    fun `WHEN a linked Pinned Tab is tapped with Reopen chosen THEN it loads the pinned URL`() {
+        add("mail")
+        handler.handle(SidebarIntent.PinToSpace("mail"), state())
+        val pin = state().pinned.single()
+        loaded.clear()
+
+        handler.handle(SidebarIntent.SelectPinnedTab(pin.id), state().copy(pinnedTap = PinTapAction.Reopen))
+
+        assertEquals(listOf("https://mail.example" to pin.linkedTabId!!), loaded)
+        assertEquals(pin.linkedTabId, store.state.selectedTabId)
+    }
+
+    @Test
     fun `THEN a Pinned Tab belongs to its Space only`() {
         add("mail")
         handler.handle(SidebarIntent.PinToSpace("mail"), state())

@@ -8,7 +8,9 @@ import android.content.Context
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import mozilla.components.browser.state.action.CustomTabListAction
 import mozilla.components.browser.state.action.TabListAction
+import mozilla.components.browser.state.state.createCustomTab
 import mozilla.components.browser.state.state.createTab
 import mozilla.components.browser.state.store.BrowserStore
 import org.junit.Assert.assertEquals
@@ -31,6 +33,21 @@ class NewTabPositionTest {
     fun `THEN new tabs appear at the top, or at the bottom when chosen`() {
         assertEquals(listOf("third", "second", "first"), tabListAfterOpening(NewTabPosition.Top))
         assertEquals(listOf("first", "second", "third"), tabListAfterOpening(NewTabPosition.Bottom))
+    }
+
+    @Test
+    fun `WHEN a Custom Tab is opened in the browser THEN it lands at the chosen end too`() {
+        val store = BrowserStore(middleware = listOf(NewTabPositionMiddleware { NewTabPosition.Bottom }))
+        listOf("first", "second").forEach { id ->
+            store.dispatch(TabListAction.AddTabAction(createTab("https://$id.example", id = id)))
+        }
+        store.dispatch(CustomTabListAction.AddCustomTabAction(createCustomTab("https://custom.example", id = "custom")))
+        store.dispatch(CustomTabListAction.TurnCustomTabIntoNormalTabAction("custom"))
+
+        val listed =
+            store.state.toSidebarUiState(isPrivate = false, tier = SidebarTier.Tablet, screen = SidebarScreen.Browser).tabs.map { it.id }
+        // "Open in Sideraven" migrates the Custom Tab without an AddTabAction; Bottom still holds.
+        assertEquals(listOf("first", "second", "custom"), listed)
     }
 
     @Test

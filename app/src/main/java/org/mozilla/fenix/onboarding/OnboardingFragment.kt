@@ -416,6 +416,10 @@ class OnboardingFragment : Fragment() {
                 directions = OnboardingFragmentDirections.actionHome(),
             )
 
+        // SIDERAVEN-HOOK: the first-run tour and the update notes follow Fenix's onboarding.
+        pt.dweep.sideraven.SideravenTour.maybeShow(requireActivity())
+        pt.dweep.sideraven.SideravenWhatsNew.maybeShow(requireActivity())
+
         val downloadUrl = settings.rtamoAddonDownloadUrl
         if (downloadUrl.isNotBlank()) {
             requireComponents.core.store.dispatch(

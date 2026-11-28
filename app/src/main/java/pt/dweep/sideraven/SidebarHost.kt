@@ -44,6 +44,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import mozilla.components.concept.engine.mediasession.MediaSession
 import androidx.navigation.fragment.NavHostFragment
 import mozilla.components.browser.icons.IconRequest
 import mozilla.components.browser.state.action.LastAccessAction
@@ -61,6 +66,7 @@ import org.mozilla.fenix.utils.allowUndo
 import pt.dweep.sideraven.theme.SideravenTheme
 import org.mozilla.fenix.compose.Favicon
 import pt.dweep.sideraven.ui.LocalFaviconLoader
+import pt.dweep.sideraven.ui.LocalMediaPosition
 import pt.dweep.sideraven.ui.SidebarContent
 
 /**
@@ -76,9 +82,6 @@ import pt.dweep.sideraven.ui.SidebarContent
  */
 /** Gutter between the frame and the content panel. */
 private const val FRAME_GUTTER_DP = 6
-
-/** Corner radius of the content panel. */
-private const val FRAME_CORNER_DP = 12
 
 /**
  * Everything the Sidebar's state is derived from besides the browser's tabs. One value, so a
@@ -107,6 +110,7 @@ internal data class SidebarInputs(
     val sidebarWidth: SidebarWidth = SidebarWidth.Standard,
     val sidebarSide: SidebarSide = SidebarSide.Left,
     val sleepingTabIds: Set<String> = emptySet(),
+    val mutedTabIds: Set<String> = emptySet(),
     val foldedSpaces: String = "",
     val pinnedLinks: Map<String, String> = emptyMap(),
     val pinnedIcons: Map<String, Bitmap> = emptyMap(),
@@ -118,6 +122,8 @@ internal data class SidebarInputs(
     val syncProblem: Boolean = false,
     val zenSyncOn: Boolean = false,
     val desktopSendingOn: Boolean = false,
+    val essentialTap: PinTapAction = PinTapAction.Reopen,
+    val pinnedTap: PinTapAction = PinTapAction.Resume,
 )
 
 /** The Sidebar's state, recomputed when the tabs, the selection or any [inputs] change. */
@@ -151,13 +157,22 @@ internal fun rememberSidebarUiState(
                 sidebarWidth = sidebarWidth,
                 sidebarSide = sidebarSide,
                 sleepingTabIds = sleepingTabIds,
+                mutedTabIds = mutedTabIds,
                 foldedSpaces = foldedSpaces,
                 pinnedLinks = pinnedLinks,
                 pinnedIcons = pinnedIcons,
                 desktopTabs = desktopTabs,
                 desktopTabsExpanded = desktopTabsExpanded,
                 desktopTabIcons = desktopTabIcons,
-            ).copy(animateModeChanges = animateModeChanges, syncProblem = syncProblem, zenSyncOn = zenSyncOn, desktopSendingOn = desktopSendingOn, look = look)
+            ).copy(
+                animateModeChanges = animateModeChanges,
+                syncProblem = syncProblem,
+                zenSyncOn = zenSyncOn,
+                desktopSendingOn = desktopSendingOn,
+                essentialTap = essentialTap,
+                pinnedTap = pinnedTap,
+                look = look,
+            )
         }
     }
 
@@ -184,6 +199,7 @@ object SidebarHost {
         var dockedWidthPx = 0
         var framed = false
         var side = SidebarSide.Left
+        var cornerRadiusDp = PreferencesSidebarModeStore.get(activity).frameCornerRadius.value
 
         fun applyFrame() {
             val insets = frameInsets(dockedWidthPx, gutterPx, framed, side)
@@ -199,7 +215,7 @@ object SidebarHost {
                 contentContainer.layoutParams = contentParams
                 cornerMask.layoutParams = maskParams
             }
-            cornerMask.radius = if (framed) FRAME_CORNER_DP * density else 0f
+            cornerMask.radius = if (framed) cornerRadiusDp * density else 0f
             SidebarGate.frameLook.value = FrameLook(framed, cornerMask.frameColor, cornerMask.radius)
         }
 
@@ -213,8 +229,9 @@ object SidebarHost {
                             dockedWidthPx = widthPx
                             applyFrame()
                         },
-                        onFrameChanged = { active, top, bottom ->
+                        onFrameChanged = { active, top, bottom, radiusDp ->
                             framed = active
+                            cornerRadiusDp = radiusDp
                             frame.background = if (active) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)) else null
                             cornerMask.setFrameColors(top, bottom)
                             applyFrame()
@@ -257,7 +274,7 @@ private fun SidebarRoot(
     snackbarParent: View,
     onDockedWidthChanged: (widthPx: Int) -> Unit,
     onOverlayActiveChanged: (Boolean) -> Unit,
-    onFrameChanged: (active: Boolean, top: Int, bottom: Int) -> Unit,
+    onFrameChanged: (active: Boolean, top: Int, bottom: Int, radiusDp: Float) -> Unit,
 ) {
     val components = activity.components
     val modeStore = remember(activity) { PreferencesSidebarModeStore.get(activity) }
@@ -277,6 +294,10 @@ private fun SidebarRoot(
     val sidebarWidthChoice by modeStore.sidebarWidth.collectAsState()
     val sidebarSideChoice by modeStore.sidebarSide.collectAsState()
     val sleepingTabIds by SidebarGate.sleepingTabs.collectAsState()
+    // Gecko never reports `muted` back after muteAudio, so the Sidebar keeps its own set: the mark
+    // can flip back to unmute and the tab can be restored (ticket 31 rework).
+    val mutedTabs = remember { MutableStateFlow<Set<String>>(emptySet()) }
+    val mutedTabIds by mutedTabs.collectAsState()
     var animateModeChanges by remember { mutableStateOf(true) }
     val showInactiveSection by modeStore.showInactiveSection.collectAsState()
     val inactiveExpanded by modeStore.inactiveExpanded.collectAsState()
@@ -355,11 +376,17 @@ private fun SidebarRoot(
     val addressSwipeTabs by modeStore.addressSwipeTabs.collectAsState()
     val spacesShown by modeStore.spacesShown.collectAsState()
     val essentialsPerRow by modeStore.essentialsPerRow.collectAsState()
+    val newTabPosition by modeStore.newTabPosition.collectAsState()
+    val hideButtonsOnScroll by modeStore.hideButtonsOnScroll.collectAsState()
+    val essentialTap by modeStore.essentialTap.collectAsState()
+    val pinnedTap by modeStore.pinnedTap.collectAsState()
     val haptics by modeStore.haptics.collectAsState()
     RunAutoSleep(activity)
+    PruneSleepingTabs(activity)
     val foldedSpaces by modeStore.foldedSpaces.collectAsState()
     val animations by modeStore.animations.collectAsState()
     val roundedFrame by modeStore.roundedFrame.collectAsState()
+    val frameCornerRadius by modeStore.frameCornerRadius.collectAsState()
     val pinnedIcons = rememberItemIcons(activity, spacesData?.pinned.orEmpty().map { it.url })
     // An open Essential or Pinned Tab's real icon is remembered for when its tab is closed or asleep.
     LaunchedEffect(browserState.tabs, essentialLinks, pinnedLinks) {
@@ -425,18 +452,21 @@ private fun SidebarRoot(
                 sidebarSide = sidebarSideChoice,
                 foldedSpaces = foldedSpaces,
                 sleepingTabIds = sleepingTabIds,
+                mutedTabIds = mutedTabIds,
                 pinnedLinks = pinnedLinks,
                 pinnedIcons = pinnedIcons.toMap(),
                 desktopTabs = if (zenSettings.enabled && zenSettings.syncSpaces) desktopView.withPendingSends(desktopSends) else emptyMap(),
                 desktopTabsExpanded = desktopTabsExpanded,
                 desktopTabIcons = desktopTabIcons.toMap(),
-                desktopSendingOn = zenSettings.enabled && zenSettings.firstSyncDone && zenSettings.syncSpaces,
+                desktopSendingOn = pt.dweep.sideraven.sync.desktopSendingEnabled(zenSettings, desktopView),
                 look =
                     SidebarLook(
                         tabRows = tabRows,
                         closeButtons = closeButtons,
                         swipeToClose = swipeToClose,
                         tabListDirection = tabListDirection,
+                        newTabPosition = newTabPosition,
+                        hideButtonsOnScroll = hideButtonsOnScroll,
                         addressSwipeNewTab = addressSwipeNewTab,
                         addressSwipeTabs = addressSwipeTabs,
                         essentialsPerRow = essentialsPerRow,
@@ -448,6 +478,8 @@ private fun SidebarRoot(
                 animateModeChanges = animateModeChanges,
                 syncProblem = zenStatus.problem != null,
                 zenSyncOn = zenSettings.enabled,
+                essentialTap = essentialTap,
+                pinnedTap = pinnedTap,
             ),
         )
     val live = remember(listState, selectedPage, screen) { listState.withLiveAddress(selectedPage, screen) }
@@ -463,6 +495,20 @@ private fun SidebarRoot(
         }
     }
     val state = hold.shown(live, isPrivate)
+    // The media row's progress follows the playing tab's position. The row collects this flow, so
+    // a position tick recomposes the row and not the whole Sidebar (ticket 56).
+    val mediaPosition = remember { MutableStateFlow<MediaSession.PositionState?>(null) }
+    val mediaTabId = state.media?.tabId
+    LaunchedEffect(mediaTabId) {
+        if (mediaTabId == null) {
+            mediaPosition.value = null
+            return@LaunchedEffect
+        }
+        components.core.store.stateFlow
+            .map { browser -> browser.findTab(mediaTabId)?.mediaSessionState?.positionState }
+            .distinctUntilChanged()
+            .collect { mediaPosition.value = it }
+    }
     // Fenix's toolbar hides while the Sidebar layout is in effect (hooks in the browser and home screens).
     LaunchedEffect(state.isVisible, state.layout) {
         SidebarGate.toolbarHidden.value = state.isVisible && state.layout == AddressBarLayout.Sidebar
@@ -502,7 +548,11 @@ private fun SidebarRoot(
                         operation = {},
                     )
                     if (wasLastTab && navController(activity)?.currentDestination?.id == R.id.browserFragment) {
-                        navController(activity)?.navigate(NavGraphDirections.actionGlobalHome())
+                        // An Essential Tab selected as the emptied Space's fallback is a real page:
+                        // stay on it instead of the homepage (ticket 49).
+                        val selected = components.core.store.state.selectedTabId
+                        val onEssential = selected != null && Essentials.processLinks.value.containsValue(selected)
+                        if (!onEssential) navController(activity)?.navigate(NavGraphDirections.actionGlobalHome())
                     }
                 },
                 setChosenMode = modeStore.chosenMode::set,
@@ -532,6 +582,7 @@ private fun SidebarRoot(
                 },
                 unpinEssential = essentials::unpin,
                 loadUrlInTab = { url, tabId -> components.useCases.sessionUseCases.loadUrl(url, tabId) },
+                sharePage = { SidebarPageActions.sharePage(activity) },
                 switchBrowsingMode = { toPrivate -> switchBrowsingMode(activity, toPrivate) },
                 moveTab = { tabId, targetTabId, placeAfter ->
                     components.useCases.tabsUseCases.moveTabs(listOf(tabId), targetTabId, placeAfter)
@@ -550,6 +601,7 @@ private fun SidebarRoot(
                         Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
                     }
                 },
+                removeDesktopSend = { id -> zenRunner.removeDesktopSend(id) },
                 setFlapPosition = modeStore.flapPosition::set,
                 setArranging = { arranging = it },
                 setArrangedShare = { section, share -> modeStore.arrange(section, currentLandscape, share) },
@@ -646,8 +698,19 @@ private fun SidebarRoot(
                 deleteSpace = { spaceId -> deleteSpace(activity, snackbarParent, spaces, essentials, spaceId) },
                 toggleMute = { tabId ->
                     components.core.store.state.findTab(tabId)?.mediaSessionState?.let { media ->
-                        media.controller.muteAudio(!media.muted)
+                        val muted = media.muted || tabId in mutedTabs.value
+                        media.controller.muteAudio(!muted)
+                        mutedTabs.update { it.toggledMute(tabId, muted) }
                     }
+                },
+                mediaPlayPause = { tabId ->
+                    components.core.store.state.findTab(tabId)?.mediaSessionState?.togglePlayPause()
+                },
+                mediaNext = { tabId ->
+                    components.core.store.state.findTab(tabId)?.mediaSessionState?.controller?.nextTrack()
+                },
+                mediaPrevious = { tabId ->
+                    components.core.store.state.findTab(tabId)?.mediaSessionState?.controller?.previousTrack()
                 },
             )
         }
@@ -706,12 +769,16 @@ private fun SidebarRoot(
         // (unless Rounded frame is off: then content sits right against the Sidebar).
         val frameTop = (tint?.top ?: surface).toArgb()
         val frameBottom = (tint?.bottom ?: surface).toArgb()
-        LaunchedEffect(state.framesContent, frameTop, frameBottom) { onFrameChanged(state.framesContent, frameTop, frameBottom) }
-        LaunchedEffect(state.isVisible, frameTop, frameBottom) {
-            activity.themeManager.setFrameColors(activity, (frameTop to frameBottom).takeIf { state.isVisible })
+        LaunchedEffect(state.framesContent, frameTop, frameBottom, frameCornerRadius) {
+            onFrameChanged(state.framesContent, frameTop, frameBottom, frameCornerRadius)
         }
-        // Fenix's toolbar takes the Sidebar's colour while the Sidebar shows (the top of a Space theme's gradient).
-        LaunchedEffect(state.isVisible, frameTop) { SidebarGate.sidebarSurface.value = frameTop.takeIf { state.isVisible } }
+        // Frame colours only while the frame actually frames content: with Rounded frame off the bars
+        // keep Fenix's own surfaces instead of a band of the Sidebar's colour.
+        LaunchedEffect(state.framesContent, frameTop, frameBottom) {
+            activity.themeManager.setFrameColors(activity, (frameTop to frameBottom).takeIf { state.framesContent })
+        }
+        // Fenix's toolbar takes the Sidebar's colour only while the Sidebar frames content.
+        LaunchedEffect(state.framesContent, frameTop) { SidebarGate.sidebarSurface.value = frameTop.takeIf { state.framesContent } }
         CompositionLocalProvider(
             pt.dweep.sideraven.theme.LocalFrameTint provides tint,
             LocalFaviconLoader provides { url, size -> Favicon(url = url, size = size, isPrivate = state.isPrivate) },
@@ -719,7 +786,12 @@ private fun SidebarRoot(
         // Fenix's toolbar address, tapped, opens the pop-up over the toolbar.
         // An opened tab is awake again.
         val selectedForWake = components.core.store.observeAsComposableState { it.selectedTabId }.value
-        LaunchedEffect(selectedForWake) { selectedForWake?.let { SidebarGate.sleepingTabs.value -= it } }
+        LaunchedEffect(selectedForWake) {
+            selectedForWake?.let { id ->
+                SidebarGate.sleepingTabs.value -= id
+                SleepingTabsStore.save(activity, SidebarGate.sleepingTabs.value)
+            }
+        }
         // Fenix's New tab opens the way New Tab Behaviour says, as the Sidebar's + does.
         val currentState by rememberUpdatedState(state)
         LaunchedEffect(activity) {
@@ -784,12 +856,14 @@ private fun SidebarRoot(
             )
             }
         }
-        SidebarContent(
-            state = state,
-            onIntent = { handler.handle(it, state) },
-            onDockedWidthChanged = { width -> onDockedWidthChanged(with(density) { width.roundToPx() }) },
-            onOverlayActiveChanged = onOverlayActiveChanged,
-        )
+        CompositionLocalProvider(LocalMediaPosition provides mediaPosition) {
+            SidebarContent(
+                state = state,
+                onIntent = { handler.handle(it, state) },
+                onDockedWidthChanged = { width -> onDockedWidthChanged(with(density) { width.roundToPx() }) },
+                onOverlayActiveChanged = onOverlayActiveChanged,
+            )
+        }
         }
     }
 }
@@ -944,12 +1018,30 @@ private fun RunAutoSleep(activity: HomeActivity) {
     LaunchedEffect(activity, timer) {
         if (timer == SleepTimer.Off) return@LaunchedEffect
         activity.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Sleep the completed restore, never a partial list: a cold start used to unload tabs
+            // as they arrived (ticket 46).
+            activity.components.core.store.stateFlow.first { it.restoreComplete }
             while (true) {
                 val state = activity.components.core.store.state
                 val due = AutoSleep.due(state.tabs, state.selectedTabId, SidebarGate.sleepingTabs.value, timer, System.currentTimeMillis())
                 if (due.isNotEmpty()) sleepTabs(activity, due)
                 kotlinx.coroutines.delay(AutoSleep.CHECK_EVERY_MS)
             }
+        }
+    }
+}
+
+/** Forgets sleeping ids of tabs the session restore no longer has (ticket 46). */
+@Composable
+private fun PruneSleepingTabs(activity: HomeActivity) {
+    LaunchedEffect(activity) {
+        val store = activity.components.core.store
+        store.stateFlow.first { it.restoreComplete }
+        val live = store.state.tabs.mapTo(HashSet()) { it.id }
+        val kept = AutoSleep.pruned(SidebarGate.sleepingTabs.value, live)
+        if (kept != SidebarGate.sleepingTabs.value) {
+            SidebarGate.sleepingTabs.value = kept
+            SleepingTabsStore.save(activity, kept)
         }
     }
 }
@@ -961,6 +1053,7 @@ private fun sleepTabs(
 ) {
     tabIds.forEach { activity.components.core.store.dispatch(EngineAction.SuspendEngineSessionAction(it)) }
     SidebarGate.sleepingTabs.value += tabIds
+    SleepingTabsStore.save(activity, SidebarGate.sleepingTabs.value)
 }
 
 /**

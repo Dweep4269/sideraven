@@ -244,6 +244,15 @@ android {
     }
 
     sourceSets {
+        main {
+            // SIDERAVEN-HOOK: the repo's changelogs are the app's what's-new source (ticket 36),
+            // packaged straight from docs/changelog; no network and no duplicate copy. The
+            // changelog's images ride along from docs/readme/changelog for the notes sheet.
+            assets.srcDirs += [
+                "${rootProject.projectDir}/docs/changelog",
+                "${rootProject.projectDir}/docs/readme/changelog",
+            ]
+        }
         androidTest {
             resources.srcDirs += ['src/androidTest/resources']
             assets.srcDirs += files("$projectDir/schemas".toString())

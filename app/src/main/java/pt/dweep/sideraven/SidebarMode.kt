@@ -142,6 +142,18 @@ enum class SpacesShown {
 enum class NewTabBehaviour { Search, HomePage, Blank }
 
 /**
+ * What tapping an Essential or a Pinned Tab does. Zen's defaults: Essentials reopen their pinned
+ * page like an app launcher; Pinned Tabs resume where they were left.
+ */
+enum class PinTapAction {
+    /** Load the pinned page in the pin's tab (a closed tab opens at the pinned page either way). */
+    Reopen,
+
+    /** Switch to the pin's tab as it was left. */
+    Resume,
+}
+
+/**
  * One device-local setting: its current [value], a [flow] to watch, and [set] to change it.
  * Declared once in [SidebarModeStore], stored through a [SettingsBackend].
  */
@@ -336,6 +348,15 @@ open class SidebarModeStore(
     /** How Spaces are presented: the icon row, or the Space Header (1.2's default is the Header). */
     val spacesShown = choice(KEY_SPACES_SHOWN, SpacesShown.Header)
 
+    /** Tapping an Essential: reopen its pinned page (Zen's default), or resume its tab. */
+    val essentialTap = choice(KEY_ESSENTIAL_TAP, PinTapAction.Reopen)
+
+    /** Tapping a Pinned Tab: resume its tab (Zen's default), or reopen the pinned page. */
+    val pinnedTap = choice(KEY_PINNED_TAP, PinTapAction.Resume)
+
+    /** The buttons row steps aside while the Tab List scrolls (on by default). */
+    val hideButtonsOnScroll = flag(KEY_HIDE_BUTTONS, true)
+
     /** Search Pop-up: hiding the keyboard closes it while nothing has been typed. Off by default: hiding it makes room to scroll. */
     val popupCloseOnKeyboardHide = flag(KEY_POPUP_KEYBOARD, false)
 
@@ -402,6 +423,9 @@ open class SidebarModeStore(
 
     /** Whether content sits in a rounded frame beside the Sidebar. */
     val roundedFrame = flag(KEY_ROUNDED_FRAME, true)
+
+    /** How round the page frame's corners are, in dp (0..24); 12 is the 1.2 look (ticket 29). */
+    val frameCornerRadius = number(KEY_FRAME_CORNER_RADIUS, 12f)
 
     /** How much the Sidebar animates. */
     val animations = choice(KEY_ANIMATIONS, AnimationLevel.Full)
@@ -483,6 +507,9 @@ open class SidebarModeStore(
         const val KEY_NEW_TAB = "new_tab_behaviour"
         const val KEY_LAYOUT = "address_bar_layout"
         const val KEY_SPACES_SHOWN = "spaces_shown"
+        const val KEY_ESSENTIAL_TAP = "essential_tap_action"
+        const val KEY_PINNED_TAP = "pinned_tap_action"
+        const val KEY_HIDE_BUTTONS = "hide_buttons_on_scroll"
         const val KEY_POPUP_KEYBOARD = "popup_close_on_keyboard_hide"
         const val KEY_POPUP_OUTSIDE = "popup_close_on_tap_outside"
         const val KEY_WIDTH = "sidebar_width"
@@ -493,6 +520,7 @@ open class SidebarModeStore(
         const val KEY_HAPTICS = "haptics"
         const val KEY_ANIMATIONS = "animations"
         const val KEY_ROUNDED_FRAME = "rounded_frame"
+        const val KEY_FRAME_CORNER_RADIUS = "frame_corner_radius"
         const val KEY_ACCENT = "accent"
         const val KEY_ESSENTIALS_PER_ROW = "essentials_per_row"
         const val KEY_SWIPE_TO_CLOSE = "swipe_to_close"

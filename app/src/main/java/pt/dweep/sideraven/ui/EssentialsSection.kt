@@ -123,6 +123,8 @@ fun EssentialsSection(
     newUrls: Set<String> = emptySet(),
     // Whether there's a Space to pin an Essential to (TalkBack's "Pin to this space").
     canPinToSpace: Boolean = false,
+    // Whether tapping reopens the pinned page (TalkBack names the tap after it).
+    reopenOnTap: Boolean = false,
 ) {
     val label = stringResource(R.string.sideraven_essentials)
     val colors = MaterialTheme.colorScheme
@@ -209,6 +211,7 @@ fun EssentialsSection(
                                 onMoveEarlier = essentials.moveTo(essential, -1, onIntent),
                                 onMoveLater = essentials.moveTo(essential, 1, onIntent),
                                 canPinToSpace = canPinToSpace,
+                                reopenOnTap = reopenOnTap,
                             )
                         }
                     }
@@ -240,6 +243,7 @@ fun EssentialsSection(
                         onMoveEarlier = essentials.moveTo(essential, -1, onIntent),
                         onMoveLater = essentials.moveTo(essential, 1, onIntent),
                         canPinToSpace = canPinToSpace,
+                        reopenOnTap = reopenOnTap,
                     )
                 }
             }
@@ -273,6 +277,7 @@ private fun EssentialTile(
     onMoveEarlier: (() -> Unit)? = null,
     onMoveLater: (() -> Unit)? = null,
     canPinToSpace: Boolean = false,
+    reopenOnTap: Boolean = false,
 ) {
     val drag = LocalSidebarDrag.current
     val pinToSpaceLabel = stringResource(R.string.sideraven_pin_to_this_space)
@@ -366,7 +371,7 @@ private fun EssentialTile(
                 )
                 // The drag detector above opens the menu on release; the tap ending a long press is
                 // ignored here. Nothing here may consume the gesture, or drags break.
-                .clickable(indication = ripple(), interactionSource = null, role = Role.Button) {
+                .clickable(indication = ripple(), interactionSource = null, role = Role.Button, onClickLabel = if (reopenOnTap) resetLabel else null) {
                     if (!dragging) onIntent(SidebarIntent.SelectEssential(essential.url))
                 }
                 .semantics {

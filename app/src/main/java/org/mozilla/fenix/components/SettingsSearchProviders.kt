@@ -11,6 +11,7 @@ import org.mozilla.fenix.settings.labs.FirefoxLabsSettingsSearchProvider
 import org.mozilla.fenix.settings.pagesummaries.PageSummariesSettingsSearchProvider
 import org.mozilla.fenix.settings.settingssearch.SettingsSearchProvider
 import org.mozilla.fenix.summarization.onboarding.SummarizationFeatureDiscoveryConfiguration
+import pt.dweep.sideraven.settings.SideravenSettingsSearchProvider
 
 /**
  * Builds the list of [SettingsSearchProvider]s covering settings the XML-parsing path in
@@ -33,4 +34,6 @@ internal fun settingsSearchProviders(
         PageSummariesSettingsSearchProvider(summarizationFeatureConfiguration),
         FirefoxLabsSettingsSearchProvider(),
         ToolbarShortcutSettingsSearchProvider,
+        // SIDERAVEN-HOOK: Sideraven's settings in the same search (ticket 35).
+        SideravenSettingsSearchProvider(),
     )

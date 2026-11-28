@@ -545,6 +545,10 @@ open class HomeActivity : LocaleAwareAppCompatActivity(), NavHostActivity, Crash
 
                     if (savedInstanceState == null && shouldShowOnboarding) {
                         navHost.navController.navigate(NavGraphDirections.actionGlobalOnboarding())
+                    } else if (savedInstanceState == null) {
+                        // SIDERAVEN-HOOK: the first-run tour and the update notes after the splash.
+                        pt.dweep.sideraven.SideravenTour.maybeShow(this)
+                        pt.dweep.sideraven.SideravenWhatsNew.maybeShow(this)
                     }
                 },
             )

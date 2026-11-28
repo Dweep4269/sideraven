@@ -46,4 +46,10 @@ object AutoSleep {
                     tab.lastAccess < before
             }.map { it.id }
     }
+
+    /** The sleeping ids that still exist after a restore (ticket 46): closed tabs leave the set. */
+    fun pruned(
+        sleeping: Set<String>,
+        liveTabIds: Set<String>,
+    ): Set<String> = sleeping.filterTo(HashSet()) { it in liveTabIds }
 }

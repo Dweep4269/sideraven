@@ -202,4 +202,15 @@ sealed class PreferenceFileInformation(
             categoryHeaderResourceId = R.string.preferences_category_advanced,
             fragmentId = R.id.firefoxLabsFragment,
         )
+
+    /**
+     * Represents Sideraven's settings screens. One entry covers the menu and every category: the
+     * category travels in the preference key (ticket 35).
+     */
+    object SideravenPreferences :
+        PreferenceFileInformation(
+            topBreadcrumbResourceId = R.string.sideraven_settings_title,
+            categoryHeaderResourceId = R.string.settings_title,
+            fragmentId = R.id.sideravenSettingsFragment,
+        )
 }

@@ -402,6 +402,10 @@ class Core(
                 // SIDERAVEN-HOOK: every normal tab belongs to a Space
                 pt.dweep.sideraven.SpacesMiddleware(
                     isGlobal = { tabId -> pt.dweep.sideraven.Essentials.processLinks.value.containsValue(tabId) },
+                    essentialTabs = {
+                        val links = pt.dweep.sideraven.Essentials.processLinks.value
+                        pt.dweep.sideraven.PreferencesEssentialsRepository.get(context).essentials.value.mapNotNull { links[it.url] }
+                    },
                 ) { pt.dweep.sideraven.Spaces.get(context) },
             )
 

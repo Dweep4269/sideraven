@@ -12,9 +12,10 @@ import mozilla.components.browser.state.state.TabSessionState
 
 /**
  * The part of the browser state the Sidebar shows: per tab its id, address, title,
- * icon, Browsing Mode, container, parent, activity times and audio, plus the selection and whether
- * restore is done. Loading progress, security, navigation and the rest of a page's churn are left
- * out, so they leave this view equal and the Sidebar untouched.
+ * icon, Browsing Mode, container, parent, activity times and audio, plus the media session's
+ * metadata (the artwork included) and feature flags (the media row, ticket 31), the selection and
+ * whether restore is done. Loading progress, security, navigation and the rest of a page's churn
+ * are left out, so they leave this view equal and the Sidebar untouched.
  */
 internal fun BrowserState.sidebarView(): BrowserState =
     BrowserState(
@@ -28,7 +29,16 @@ private fun TabSessionState.sidebarView() =
         id = id,
         content = ContentState(url = content.url, private = content.private, title = content.title, icon = content.icon),
         mediaSessionState =
-            mediaSessionState?.let { MediaSessionState(it.controller, playbackState = it.playbackState, muted = it.muted, timestamp = 0L) },
+            mediaSessionState?.let {
+                MediaSessionState(
+                    controller = it.controller,
+                    metadata = it.metadata,
+                    playbackState = it.playbackState,
+                    features = it.features,
+                    muted = it.muted,
+                    timestamp = 0L,
+                )
+            },
         contextId = contextId,
         parentId = parentId,
         lastAccess = lastAccess,

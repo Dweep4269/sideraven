@@ -97,6 +97,15 @@ class ZenSync(
         return SyncOutcome.Synced
     }
 
+    /**
+     * Removes a queued send. A send that never landed was never uploaded (the capability check
+     * throws first), so there is nothing on the server to clean; a copy that already landed is a
+     * normal desktop tab, closeable on the PC.
+     */
+    fun removeDesktopSend(id: String) {
+        sends.save(sends.pending.filterNot { it.id == id })
+    }
+
     private fun sendPending(connection: ZenConnection, owner: String, onlyId: String? = null) {
         val pending = sends.pending.filter { it.owner == owner && canSendTo(it.spaceId) && (onlyId == null || it.id == onlyId) }
         if (pending.isEmpty()) return
@@ -139,10 +148,10 @@ class ZenSync(
             transform(current).also { if (it != current) settings.save(it) }
         }
 
-    /** Reads the server and remembers what desktop has (for the Space list). */
+    /** Reads the server and remembers what desktop has (for the Space list), and whether it takes normal tabs. */
     private fun read(connection: ZenConnection): ZenSnapshot =
         connection.readSnapshot().also { snapshot ->
-            desktop.save(DesktopView.of(snapshot))
+            desktop.save(DesktopView.of(snapshot, normalTabs = connection.normalTabsEnabled()))
             // Desktop's favicons, for items not open here (kept small, only when none is known).
             icons?.let { store ->
                 snapshot.records.filterIsInstance<ZenTab>().forEach { tab -> tab.icon?.let { store.putDataUri(tab.url, it) } }

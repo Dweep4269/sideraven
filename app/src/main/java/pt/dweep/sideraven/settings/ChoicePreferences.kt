@@ -19,14 +19,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.preference.Preference
 import org.mozilla.fenix.settings.ComposePreference
+import kotlin.math.roundToInt
 
 /** One option of a choice: its [value], its [label], and for a picture picker an [icon] and a [caption]. */
 data class Option<T>(
@@ -119,10 +123,71 @@ class SegmentedPreference<T>(
 }
 
 /**
+ * The page frame's corner radius (ticket 29): five presets and a 0..24dp slider over the same
+ * value. The row's second line shows the value in dp; a preset lights when the slider lands on it.
+ */
+class RadiusPreference(
+    context: Context,
+    initial: Int,
+    private val onChoose: (Int) -> Unit,
+) : ComposePreference(context) {
+    var selected: Int by mutableIntStateOf(initial)
+        private set
+
+    init {
+        isSelectable = false
+        isPersistent = false
+        isIconSpaceReserved = false
+    }
+
+    /** Picks [value] (clamped to the range) and writes it, as tapping a preset or the slider does. */
+    fun choose(value: Int) {
+        val radius = value.coerceIn(MIN_RADIUS_DP, MAX_RADIUS_DP)
+        if (radius == selected) return
+        selected = radius
+        onChoose(radius)
+    }
+
+    /** Shows [value] as chosen without writing it (the stored value, when the screen is shown again). */
+    fun show(value: Int) {
+        selected = value.coerceIn(MIN_RADIUS_DP, MAX_RADIUS_DP)
+    }
+
+    @Composable
+    override fun Content() {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(text = title?.toString().orEmpty(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = "$selected dp", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RADIUS_PRESETS.forEach { preset ->
+                    FilterChip(
+                        selected = selected == preset,
+                        onClick = { choose(preset) },
+                        label = { Text(text = preset.toString()) },
+                    )
+                }
+            }
+            Slider(
+                value = selected.toFloat(),
+                onValueChange = { choose(it.roundToInt()) },
+                valueRange = MIN_RADIUS_DP.toFloat()..MAX_RADIUS_DP.toFloat(),
+                steps = MAX_RADIUS_DP - MIN_RADIUS_DP - 1,
+            )
+        }
+    }
+
+    companion object {
+        const val MIN_RADIUS_DP = 0
+        const val MAX_RADIUS_DP = 24
+        val RADIUS_PRESETS = listOf(0, 8, 12, 16, 24)
+    }
+}
+
+/**
  * Two or three illustrated tiles, for a choice that changes the whole screen (the Sidebar's mode, the
  * address bar's place). Each tile shows its picture, name and a one-line caption; the chosen one is ringed.
- */
-class PicturePickerPreference<T>(
+ */class PicturePickerPreference<T>(
     context: Context,
     private val options: List<Option<T>>,
     initial: T,

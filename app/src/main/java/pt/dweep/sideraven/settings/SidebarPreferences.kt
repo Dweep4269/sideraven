@@ -22,6 +22,7 @@ import pt.dweep.sideraven.FullScreen
 import pt.dweep.sideraven.NewTabBehaviour
 import pt.dweep.sideraven.NewTabPosition
 import pt.dweep.sideraven.OptionalControl
+import pt.dweep.sideraven.PinTapAction
 import pt.dweep.sideraven.PreferencesSidebarModeStore
 import pt.dweep.sideraven.Setting
 import pt.dweep.sideraven.SidebarGate
@@ -34,6 +35,7 @@ import pt.dweep.sideraven.SpacesShown
 import pt.dweep.sideraven.SidebarWidth
 import pt.dweep.sideraven.TabListDirection
 import pt.dweep.sideraven.TabRows
+import kotlin.math.roundToInt
 
 /**
  * The categories of Sideraven Settings, each its own screen in [SideravenSettingsFragment]. On/off is a
@@ -57,10 +59,15 @@ object SidebarPreferences {
     const val NEW_TAB_POSITION_KEY = "sideraven_new_tab_position"
     const val TAB_LIST_DIRECTION_KEY = "sideraven_tab_list_direction"
     const val SPACES_SHOWN_KEY = "sideraven_spaces_shown"
+    const val ESSENTIAL_TAP_KEY = "sideraven_essential_tap"
+    const val PINNED_TAP_KEY = "sideraven_pinned_tap"
+    const val HIDE_BUTTONS_KEY = "sideraven_hide_buttons"
     const val TAB_ROWS_KEY = "sideraven_tab_rows"
     const val HAPTICS_KEY = "sideraven_haptics"
     const val ANIMATIONS_KEY = "sideraven_animations"
     const val FRAME_KEY = "sideraven_rounded_frame"
+    const val CORNER_RADIUS_KEY = "sideraven_corner_radius"
+    const val WALLPAPERS_KEY = "sideraven_transparent_bars"
     const val ACCENT_KEY = "sideraven_accent"
     const val ESSENTIALS_PER_ROW_KEY = "sideraven_essentials_per_row"
     const val SWIPE_TO_CLOSE_KEY = "sideraven_swipe_to_close"
@@ -129,6 +136,14 @@ object SidebarPreferences {
                 val buttons = group("sideraven_group_buttons", R.string.sideraven_group_buttons)
                 bindSpacesShown(context, buttons, store)
                 bindControlPlaces(context, buttons, store)
+                switchFor(
+                    context,
+                    buttons,
+                    HIDE_BUTTONS_KEY,
+                    store.hideButtonsOnScroll,
+                    R.string.sideraven_settings_hide_buttons,
+                    R.string.sideraven_settings_hide_buttons_summary,
+                )
                 val opening = group("sideraven_group_opening", R.string.sideraven_group_opening)
                 // Phones keep their own Swipe Zone setting (off by default); this shows the one in effect here.
                 switchFor(context, opening, SWIPE_ZONE_KEY, store.swipeZone(tier), R.string.sideraven_settings_swipe_zone, R.string.sideraven_settings_swipe_zone_summary)
@@ -148,7 +163,10 @@ object SidebarPreferences {
                 bindCloseButtons(context, closing, store)
                 switchFor(context, closing, SWIPE_TO_CLOSE_KEY, store.swipeToClose, R.string.sideraven_settings_swipe_close, R.string.sideraven_settings_swipe_close_summary)
                 bindSleepTimer(context, closing, store)
-                bindEssentialsPerRow(context, group("sideraven_group_essentials", R.string.sideraven_essentials), store)
+                val essentialsGroup = group("sideraven_group_essentials", R.string.sideraven_essentials)
+                bindEssentialsPerRow(context, essentialsGroup, store)
+                bindEssentialTap(context, essentialsGroup, store)
+                bindPinnedTap(context, group("sideraven_group_pinned", R.string.sideraven_group_pinned), store)
             }
             SettingsCategory.AddressBar -> {
                 val layout = group("sideraven_group_layout", R.string.sideraven_settings_layout)
@@ -167,6 +185,29 @@ object SidebarPreferences {
                 val theme = group("sideraven_group_theme", R.string.sideraven_group_theme)
                 switchFor(context, theme, SPACE_THEMES_KEY, store.spaceThemes, R.string.sideraven_settings_space_themes, R.string.sideraven_settings_space_themes_summary)
                 switchFor(context, theme, FRAME_KEY, store.roundedFrame, R.string.sideraven_settings_frame, R.string.sideraven_settings_frame_summary)
+                // The frame's corner radius (ticket 29): presets and a slider, 0..24dp, 12 default.
+                if (theme.findPreference<RadiusPreference>(CORNER_RADIUS_KEY) == null) {
+                    theme.addPreference(
+                        RadiusPreference(context, store.frameCornerRadius.value.roundToInt()) { value ->
+                            store.frameCornerRadius.set(value.toFloat())
+                        }.apply {
+                            key = CORNER_RADIUS_KEY
+                            title = context.getString(R.string.sideraven_settings_corner_radius)
+                        },
+                    )
+                }
+                // Fenix's own wallpaper treatment (Secret Settings), surfaced here. Off keeps today's look.
+                fenixSettings(context)?.let { fenix ->
+                    switch(
+                        context,
+                        theme,
+                        WALLPAPERS_KEY,
+                        R.string.sideraven_settings_wallpapers,
+                        R.string.sideraven_settings_wallpapers_summary,
+                        null,
+                        fenix.enableUniversalEdgeToEdgeWallpapers,
+                    ) { on -> fenix.enableUniversalEdgeToEdgeWallpapers = on }
+                }
                 bindFullScreen(context, group("sideraven_group_screen", R.string.sideraven_group_screen), store)
                 val feel = group("sideraven_group_feel", R.string.sideraven_group_feel)
                 bindAnimations(context, feel, store)
@@ -176,6 +217,13 @@ object SidebarPreferences {
             SettingsCategory.ZenSync, SettingsCategory.Backup -> Unit
         }
     }
+
+    /**
+     * Fenix's own Settings, for the few Fenix preferences surfaced here. Null on a plain
+     * Application (unit tests), where Fenix's components don't exist.
+     */
+    private fun fenixSettings(context: Context): org.mozilla.fenix.utils.Settings? =
+        (context.applicationContext as? org.mozilla.fenix.FenixApplication)?.components?.settings
 
     /**
      * Finds or adds one headed group of a category screen. [about] explains it in a first line, only
@@ -429,6 +477,40 @@ object SidebarPreferences {
             Option(SpacesShown.IconRow, R.string.sideraven_spaces_icon_row),
         ),
         store.spacesShown,
+    )
+
+    /** "Tapping an Essential": reopen its pinned page (Zen's default), or resume its tab. */
+    internal fun bindEssentialTap(
+        context: Context,
+        group: PreferenceGroup,
+        store: SidebarModeStore,
+    ) = segmented(
+        context,
+        group,
+        ESSENTIAL_TAP_KEY,
+        R.string.sideraven_settings_essential_tap,
+        listOf(
+            Option(PinTapAction.Reopen, R.string.sideraven_tap_reopen),
+            Option(PinTapAction.Resume, R.string.sideraven_tap_resume),
+        ),
+        store.essentialTap,
+    )
+
+    /** "Tapping a Pinned Tab": resume its tab (Zen's default), or reopen the pinned page. */
+    internal fun bindPinnedTap(
+        context: Context,
+        group: PreferenceGroup,
+        store: SidebarModeStore,
+    ) = segmented(
+        context,
+        group,
+        PINNED_TAP_KEY,
+        R.string.sideraven_settings_pinned_tap,
+        listOf(
+            Option(PinTapAction.Reopen, R.string.sideraven_tap_reopen),
+            Option(PinTapAction.Resume, R.string.sideraven_tap_resume),
+        ),
+        store.pinnedTap,
     )
 
     /** How tall tab rows are. */

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import mozilla.components.browser.state.state.TabSessionState
+import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -134,8 +135,12 @@ data class SpacesData(
     fun spaceOf(tabId: String): String = assignments[tabId]?.takeIf { id -> spaces.any { it.id == id } } ?: current.id
 
     /**
-     * Which tab to select when switching to [spaceId]: its remembered tab if still open there,
-     * else its newest tab; null when it has none (the caller opens a New Tab there).
+     * Which tab to select when switching to [spaceId], or when its selected tab closes: its
+     * remembered tab if still open there, else the most recently used remaining tab (ticket 49),
+     * so a close returns to where the user was rather than to a position in the list. Null when
+     * the Space has none (the caller opens a New Tab there, or falls back to the Essentials). The
+     * home tab of an empty Space is not a Tab List entry (ticket 44): it is picked only when it is
+     * all the Space has.
      */
     fun switchTarget(
         spaceId: String,
@@ -144,7 +149,9 @@ data class SpacesData(
     ): String? {
         val inSpace = tabs.filter { !it.content.private && it.id !in excludedTabIds && spaceOf(it.id) == spaceId }
         val remembered = spaces.firstOrNull { it.id == spaceId }?.lastSelectedTabId
-        return inSpace.firstOrNull { it.id == remembered }?.id ?: inSpace.lastOrNull()?.id
+        inSpace.firstOrNull { it.id == remembered }?.id?.let { return it }
+        val real = inSpace.filterNot { it.content.url.equals(ABOUT_HOME_URL, ignoreCase = true) }
+        return (real.ifEmpty { inSpace }).maxByOrNull { it.lastAccess }?.id
     }
 
     companion object {

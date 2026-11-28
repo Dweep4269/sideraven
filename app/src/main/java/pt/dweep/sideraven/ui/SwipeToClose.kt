@@ -10,10 +10,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,7 +34,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -42,7 +44,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import pt.dweep.sideraven.AnimationLevel
+import pt.dweep.sideraven.theme.SidebarFill
 import pt.dweep.sideraven.theme.SideravenMotion
+import pt.dweep.sideraven.theme.sidebarFill
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import mozilla.components.ui.icons.R as iconsR
 
@@ -52,8 +57,50 @@ private const val CLOSE_THRESHOLD_FRACTION = 0.4f
 /** Resistance when dragging the wrong way. */
 private const val RUBBER_BAND = 0.55f
 
-/** A fling toward the closing edge faster than this (px/s) closes even short of the threshold. */
-private const val CLOSE_FLING_VELOCITY = 1000f
+/**
+ * A fling toward the closing edge faster than this (px/s) closes even short of the threshold
+ * (ticket 41: 1000 sat inside a normal scroll flick's sideways drift).
+ */
+private const val CLOSE_FLING_VELOCITY = 2500f
+
+/**
+ * How much more horizontal than vertical a close's movement must be, at touch slop and at the
+ * release's speed (ticket 41). 1.5 makes a scroll's sideways drift harmless; loosen if a
+ * deliberate close starts feeling sticky.
+ */
+private const val CLOSE_ANGLE_RATIO = 1.5f
+
+/** What a gesture is once it passes touch slop (ticket 41). */
+internal enum class CloseGestureKind { None, Scroll, Swipe }
+
+/**
+ * Ticket 41's gate: past [slopPx], a gesture is a close swipe only when it is clearly horizontal —
+ * at least [CLOSE_ANGLE_RATIO] times as far across as down. Anything else is a scroll, and a
+ * gesture that scrolls can never close a tab.
+ */
+internal fun closeGestureKind(
+    dx: Float,
+    dy: Float,
+    slopPx: Float,
+): CloseGestureKind =
+    when {
+        dx * dx + dy * dy <= slopPx * slopPx -> CloseGestureKind.None
+        abs(dx) >= abs(dy) * CLOSE_ANGLE_RATIO -> CloseGestureKind.Swipe
+        else -> CloseGestureKind.Scroll
+    }
+
+/**
+ * Ticket 41's commit: the 40% distance (armed), or a [CLOSE_FLING_VELOCITY] fling that is still
+ * horizontally dominant. [towardCloseSpeed] is the speed toward the closing edge, always >= 0.
+ */
+internal fun closeSwipeCommits(
+    armed: Boolean,
+    towardCloseSpeed: Float,
+    crossSpeed: Float,
+): Boolean =
+    armed ||
+        (towardCloseSpeed >= CLOSE_FLING_VELOCITY &&
+            towardCloseSpeed >= abs(crossSpeed) * CLOSE_ANGLE_RATIO)
 
 private fun rubberBand(
     overshoot: Float,
@@ -72,6 +119,7 @@ private fun rubberBand(
 internal fun SwipeToClose(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable (swiping: Boolean) -> Unit,
 ) {
     val motion = LocalSidebarMotion.current
@@ -104,6 +152,38 @@ internal fun SwipeToClose(
         currentOnClose()
     }
 
+    fun applyDrag(delta: Float) {
+        raw = (raw + delta * dir).coerceAtLeast(-widthPx)
+        val shown = if (raw >= 0f) rubberBand(raw, widthPx) else raw
+        // Applied at once, not queued: a queued move left over when the finger lifts would
+        // cancel the spring back and leave the row where it was.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(shown) }
+        val nowArmed = raw <= -(widthPx * CLOSE_THRESHOLD_FRACTION)
+        if (nowArmed && !armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        armed = nowArmed
+    }
+
+    fun endDrag(velocityX: Float, velocityY: Float) {
+        swiping = false
+        val towardClose = velocityX * dir
+        val commits =
+            raw < 0f &&
+                closeSwipeCommits(
+                    armed = armed,
+                    towardCloseSpeed = -towardClose,
+                    crossSpeed = velocityY,
+                )
+        raw = 0f
+        armed = false
+        if (commits) {
+            // A softer tick than the arm's; a flick that never armed gets only this one.
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            scope.launch { commit(towardClose) }
+        } else {
+            scope.launch { offset.animateTo(0f, motion.springSettle(), towardClose) }
+        }
+    }
+
     Box(
         modifier
             .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
@@ -113,32 +193,49 @@ internal fun SwipeToClose(
                 layout(placeable.width, (placeable.height * height.value).roundToInt()) { placeable.place(0, 0) }
             }
             .graphicsLayer { alpha = fade.value }
-            .draggable(
-                orientation = Orientation.Horizontal,
-                enabled = !closing,
-                state =
-                    rememberDraggableState { delta ->
-                        raw = (raw + delta * dir).coerceAtLeast(-widthPx)
-                        val shown = if (raw >= 0f) rubberBand(raw, widthPx) else raw
-                        // Applied at once, not queued: a queued move left over when the finger lifts
-                        // would cancel the spring back and leave the row where it was.
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(shown) }
-                        val nowArmed = raw <= -threshold
-                        if (nowArmed && !armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                        armed = nowArmed
-                    },
-                onDragStarted = { swiping = true },
-                onDragStopped = { velocity ->
-                    swiping = false
-                    val towardClose = velocity * dir
-                    val flung = towardClose < -CLOSE_FLING_VELOCITY && raw < 0f
-                    val commits = armed || flung
-                    raw = 0f
-                    armed = false
-                    // Its own scope: closing disables the drag, which would cancel this one.
-                    if (commits) scope.launch { commit(towardClose) } else offset.animateTo(0f, motion.springSettle(), towardClose)
-                },
-            )
+            // Ticket 41: a gesture claims a close only when it is clearly horizontal at touch
+            // slop. Anything else is a scroll, and the list's scroll owns it from then on.
+            .pointerInput(closing, dir, enabled) {
+                if (closing || !enabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val tracker = VelocityTracker()
+                    tracker.addPosition(down.uptimeMillis, down.position)
+                    var last = down.position
+                    var claimed = false
+                    val started =
+                        awaitTouchSlopOrCancellation(down.id) { change, _ ->
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - down.position.y
+                            if (closeGestureKind(dx, dy, viewConfiguration.touchSlop) == CloseGestureKind.Swipe) {
+                                claimed = true
+                                last = change.position
+                                change.consume()
+                            }
+                        }
+                    if (started == null || !claimed) return@awaitEachGesture
+                    swiping = true
+                    var finished = false
+                    while (!finished) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.changedToUpIgnoreConsumed()) {
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            val velocity = tracker.calculateVelocity()
+                            endDrag(velocity.x, velocity.y)
+                            change.consume()
+                            finished = true
+                        } else if (!change.isConsumed) {
+                            val delta = change.position - last
+                            last = change.position
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            applyDrag(delta.x)
+                            change.consume()
+                        }
+                    }
+                    // A cancelled pointer springs back; only an armed distance still closes.
+                    if (!finished) endDrag(0f, 0f)
+                }
+            }
             // A closing row takes no more taps.
             .pointerInput(closing) {
                 if (!closing) return@pointerInput
@@ -160,8 +257,11 @@ private fun androidx.compose.foundation.layout.BoxScope.CloseAffordance(
 ) {
     val motion = LocalSidebarMotion.current
     val colors = MaterialTheme.colorScheme
+    // The trail follows the Space theme (ticket 45): under one it is a see-through layer of the
+    // text colour, so the frame's gradient shows through where the row sits; with themes off it
+    // keeps the surface pair it always had.
     val background by animateColorAsState(
-        if (armed) colors.surfaceContainerHighest else colors.surfaceContainer,
+        sidebarFill(if (armed) SidebarFill.Highest else SidebarFill.Container),
         motion.fade(SideravenMotion.SELECTION_FADE_MS),
         label = "closeAffordance",
     )
