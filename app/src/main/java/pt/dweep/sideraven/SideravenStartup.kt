@@ -31,8 +31,13 @@ object SideravenStartup {
             // The sleeping marks load first, so the Sidebar's first frame still finds them in
             // place, but the read stays off the caller's thread (ticket 46's marks, 38's diet).
             SidebarGate.sleepingTabs.value = SleepingTabsStore.load(app)
+            // The Essential links restore before session restore relinks them; a tab left on a
+            // subpage is reattached by id, not by its (now different) URL.
+            Essentials.processLinks.value = EssentialLinksStore.get(app)
             pt.dweep.sideraven.sync.ZenBlobs.useFiles(app)
             stores(app)
+            // Automatic backup catches up on the next start if a background export was missed.
+            BackupAuto.onAppStart(app)
         }
     }
 
@@ -40,7 +45,9 @@ object SideravenStartup {
     internal fun stores(context: Context): List<Any> =
         listOf(
             PreferencesSidebarModeStore.get(context),
+            PreferencesSplitGroupStore.get(context),
             PreferencesEssentialsRepository.get(context),
+            EssentialLinksStore.get(context),
             Spaces.get(context),
             PreferencesZenSyncSettingsStore.get(context),
             PreferencesSyncBaseRepository.get(context),

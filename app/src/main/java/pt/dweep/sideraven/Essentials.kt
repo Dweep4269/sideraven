@@ -170,6 +170,15 @@ class Essentials(
     /** Replaces the Essentials with what came from Zen Sync, without edit times (they aren't the tablet's changes). */
     fun applyRemote(essentials: List<Essential>) = raw.save(essentials)
 
+    /**
+     * Drops links to Essentials that no longer exist (Zen Sync removed one, or moved it to a Pinned
+     * Tab). Called after a sync has relinked the changed addresses, so those moves survive.
+     */
+    fun pruneLinks() {
+        val urls = repository.essentials.value.mapTo(HashSet()) { it.url }
+        links.value = links.value.filterKeys { it in urls }
+    }
+
     val essentials: StateFlow<List<Essential>> get() = repository.essentials
     val linkedTabs: StateFlow<Map<String, String>> get() = links
 
@@ -228,6 +237,32 @@ class Essentials(
     ) {
         val customName = name?.trim()?.ifBlank { null }
         repository.save(repository.essentials.value.map { if (it.url == url) it.copy(customName = customName) else it })
+    }
+
+    /**
+     * "Replace with current URL" or the Edit URL dialog: the Essential's pinned address becomes
+     * [newUrl] (and its page title [title], when given). The Essential Tab link moves with it.
+     * Refused when another Essential already pins [newUrl].
+     */
+    fun setUrl(
+        oldUrl: String,
+        newUrl: String,
+        title: String? = null,
+    ): Boolean {
+        val current = repository.essentials.value
+        if (newUrl != oldUrl && current.any { it.url == newUrl }) return false
+        repository.save(
+            current.map {
+                if (it.url != oldUrl) {
+                    it
+                } else {
+                    it.copy(url = newUrl, title = title?.takeIf { value -> value.isNotBlank() } ?: it.title)
+                }
+            },
+        )
+        val tabId = links.value[oldUrl]
+        links.value = links.value - oldUrl + (if (tabId != null) mapOf(newUrl to tabId) else emptyMap())
+        return true
     }
 
     /** Moves the Essential at [url] to [toIndex]. */

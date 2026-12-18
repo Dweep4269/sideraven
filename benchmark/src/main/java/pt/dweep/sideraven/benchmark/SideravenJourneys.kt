@@ -6,12 +6,22 @@ package pt.dweep.sideraven.benchmark
 
 import android.net.Uri
 import androidx.benchmark.macro.MacrobenchmarkScope
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 
-/** The release-style Sideraven build (`forkRelease`), the app these journeys drive. */
-const val SIDERAVEN_PACKAGE = "app.sideraven.browser"
+/**
+ * The Sideraven build these journeys drive. The fallback is the dev package
+ * (`app.sideraven.browser.debug`), never the release app (ticket 09): a run without
+ * `sideravenPackage` cannot target, kill or reset `app.sideraven.browser`. `forkDebugMinified`
+ * bakes the dev package into its instrumentation runner arguments; another package must be passed
+ * explicitly.
+ */
+val SIDERAVEN_PACKAGE: String
+    get() =
+        InstrumentationRegistry.getArguments().getString("sideravenPackage")?.takeIf { it.isNotBlank() }
+            ?: "app.sideraven.browser.debug"
 
 private const val WAIT_MS = 5_000L
 

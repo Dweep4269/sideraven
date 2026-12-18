@@ -20,6 +20,7 @@ class AutoHideTest {
             dispatch(TabListAction.AddTabAction(createTab("https://two.example", id = "2")))
         }
     private val modeStore = InMemorySidebarModeStore(SidebarMode.AutoHide)
+    private val spaces = Spaces(InMemorySpacesRepository())
     private var revealed = false
 
     private fun state(tier: SidebarTier = SidebarTier.Tablet) =
@@ -29,6 +30,7 @@ class AutoHideTest {
             screen = SidebarScreen.Browser,
             chosenMode = modeStore.chosenMode.value,
             isRevealed = revealed,
+            spaces = spaces.data,
         )
 
     private val handler =
@@ -38,6 +40,10 @@ class AutoHideTest {
             closeTab = { store.dispatch(TabListAction.RemoveTabAction(it)) },
             setChosenMode = modeStore.chosenMode::set,
             setRevealed = { revealed = it },
+            switchSpace = { id ->
+                spaces.switchTo(id)
+                spaces.data.switchTarget(id, store.state.tabs)
+            },
         )
 
     @Test
@@ -72,6 +78,22 @@ class AutoHideTest {
 
         assertTrue(state().isRevealed)
         assertEquals(listOf("1"), state().tabs.map { it.id })
+    }
+
+    @Test
+    fun `WHEN revealed THEN switching Space, from the Spaces row or the keyboard, keeps the Sidebar open`() {
+        val home = spaces.data.current.id
+        val work = spaces.create("Work", "💼")
+        spaces.switchTo(home)
+        handler.handle(SidebarIntent.Reveal, state())
+
+        handler.handle(SidebarIntent.SwitchSpace(work.id), state())
+        assertTrue(revealed)
+        assertEquals("Work", state().currentSpace?.name)
+
+        handler.handle(SidebarIntent.KeyboardSwitchSpace(-1), state())
+        assertTrue(revealed)
+        assertEquals("Home", state().currentSpace?.name)
     }
 
     @Test

@@ -9,8 +9,12 @@ import pt.dweep.sideraven.theme.sidebarFill
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import kotlinx.coroutines.CoroutineStart
 import androidx.compose.ui.layout.onSizeChanged
@@ -20,8 +24,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.round
 import kotlin.math.roundToInt
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -86,8 +92,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -101,6 +109,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -111,12 +120,11 @@ import androidx.compose.runtime.compositionLocalOf
 import kotlinx.coroutines.flow.StateFlow
 import mozilla.components.concept.engine.mediasession.MediaSession
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -140,6 +148,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
@@ -169,13 +178,46 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.mozilla.fenix.R
 import org.mozilla.fenix.tabstray.browser.compose.createListReorderState
 import pt.dweep.sideraven.ESSENTIALS_CAP
+import pt.dweep.sideraven.NoHaptics
 import pt.dweep.sideraven.PinResult
 import pt.dweep.sideraven.PinTapAction
+import pt.dweep.sideraven.SCRUB_BUBBLE_GAP_DP
+import pt.dweep.sideraven.SCRUB_BUBBLE_MAX_WIDTH_DP
+import pt.dweep.sideraven.SCRUB_HANDLE_BLOCK_PAD_DP
+import pt.dweep.sideraven.SCRUB_HANDLE_HEIGHT_DP
+import pt.dweep.sideraven.SCRUB_HANDLE_INSET_DP
+import pt.dweep.sideraven.SCRUB_HANDLE_TOUCH_HEIGHT_DP
+import pt.dweep.sideraven.SCRUB_HANDLE_TOUCH_WIDTH_DP
+import pt.dweep.sideraven.SCRUB_HANDLE_WIDTH_DP
+import pt.dweep.sideraven.SCRUB_HOLD_MS
+import pt.dweep.sideraven.ScrubItemSpan
+import pt.dweep.sideraven.ScrubTabSpan
+import pt.dweep.sideraven.scrubBubbleTop
+import pt.dweep.sideraven.scrubBubbleVisible
+import pt.dweep.sideraven.scrubBubbleX
+import pt.dweep.sideraven.scrubHandleBlocksLongPress
+import pt.dweep.sideraven.scrubHandleHit
+import pt.dweep.sideraven.scrubHandlePillX
+import pt.dweep.sideraven.scrubHandlePillY
+import pt.dweep.sideraven.scrubHandleTouchRect
+import pt.dweep.sideraven.scrubHandleVisible
+import pt.dweep.sideraven.scrubHoldArmed
+import pt.dweep.sideraven.scrubMaxScroll
+import pt.dweep.sideraven.scrubScrollDelta
+import pt.dweep.sideraven.scrubTabAt
+import pt.dweep.sideraven.scrubTabChanged
+import pt.dweep.sideraven.scrubTabTitle
+import pt.dweep.sideraven.SideravenTip
+import pt.dweep.sideraven.SideravenTips
+import pt.dweep.sideraven.TipAnchor
+import pt.dweep.sideraven.TipContext
+import pt.dweep.sideraven.TipSurface
 import pt.dweep.sideraven.SidebarIntent
 import pt.dweep.sideraven.ArrangedShares
 import pt.dweep.sideraven.SpacesShown
@@ -186,6 +228,15 @@ import pt.dweep.sideraven.SectionSizing
 import pt.dweep.sideraven.SidebarControlKind
 import pt.dweep.sideraven.SidebarMode
 import pt.dweep.sideraven.SidebarTab
+import pt.dweep.sideraven.SidebarTabDragGate
+import pt.dweep.sideraven.SidebarTabDragRegion
+import pt.dweep.sideraven.sidebarTabDragOverlayCoversContent
+import pt.dweep.sideraven.sidebarTabDragRegion
+import pt.dweep.sideraven.sidebarTabDragTucksOverlay
+import pt.dweep.sideraven.SplitConnector
+import pt.dweep.sideraven.SplitOrientation
+import pt.dweep.sideraven.SplitPanes
+import pt.dweep.sideraven.isSplitPhone
 import pt.dweep.sideraven.SidebarDesktopTabs
 import pt.dweep.sideraven.SidebarLook
 import pt.dweep.sideraven.SidebarMedia
@@ -206,6 +257,12 @@ import pt.dweep.sideraven.listScrollTarget
 import pt.dweep.sideraven.mediaProgress
 import pt.dweep.sideraven.trayNeedsReset
 import pt.dweep.sideraven.theme.SideravenMotion
+import pt.dweep.sideraven.ui.menu.SideravenMenu
+import pt.dweep.sideraven.ui.menu.SideravenMenuDivider
+import pt.dweep.sideraven.ui.menu.SideravenMenuExpandableItem
+import pt.dweep.sideraven.ui.menu.SideravenMenuIcon
+import pt.dweep.sideraven.ui.menu.SideravenMenuItem
+import pt.dweep.sideraven.ui.menu.SideravenMenuTokens
 import pt.dweep.sideraven.theme.frameBackground
 import pt.dweep.sideraven.theme.frameAlignedBackground
 import mozilla.components.feature.media.R as mediaR
@@ -234,6 +291,9 @@ private const val PILL_GLIDE_ITEMS = 8
 
 /** The breather the Tab List keeps at its end when the buttons row is hidden (ticket 42). */
 private val LIST_END_BREATHER = 8.dp
+
+/** Gap the Tab List leaves between its rows; a split group's link mark sits between its rows. */
+internal val TAB_ROW_GAP = 2.dp
 
 private const val INACTIVE_HEADER_KEY = "sidebar.inactiveHeader"
 private const val INACTIVE_KEY_PREFIX = "inactive:"
@@ -358,8 +418,15 @@ private fun DesktopTabRow(
             )
         }
         if (menuOpen && onRemove != null) {
-            DropdownMenu(expanded = true, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(text = { Text(removeLabel) }, onClick = { menuOpen = false; onRemove() })
+            SideravenMenu(expanded = true, onDismissRequest = { menuOpen = false }) {
+                SideravenMenuItem(
+                    text = removeLabel,
+                    onClick = {
+                        menuOpen = false
+                        onRemove()
+                    },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_delete_24) },
+                )
             }
         }
     }
@@ -493,12 +560,46 @@ private val DRAG_LIFT_ELEVATION = 8.dp
 /** Titles start fading in once the Sidebar is this far from Collapsed to Persistent. */
 private const val TITLE_REVEAL_START = 0.6f
 
+/** 0 at Collapsed width, 1 at Persistent width; the animated width feeds this without recomposing. */
+internal fun sidebarTitleExpansion(
+    widthDp: Float,
+    persistentWidthDp: Float,
+): Float =
+    ((widthDp - CollapsedSidebarWidth.value) / (persistentWidthDp - CollapsedSidebarWidth.value))
+        .coerceIn(0f, 1f)
+
+/**
+ * The tab-label alpha for [widthDp]: labels appear after 60% of the expansion and fade in over the
+ * remaining 40%, and Collapsed Mode always keeps them hidden.
+ */
+internal fun sidebarTitleAlpha(
+    widthDp: Float,
+    mode: SidebarMode,
+    persistentWidthDp: Float,
+): Float =
+    if (mode == SidebarMode.Collapsed) {
+        0f
+    } else {
+        ((sidebarTitleExpansion(widthDp, persistentWidthDp) - TITLE_REVEAL_START) / (1f - TITLE_REVEAL_START))
+            .coerceIn(0f, 1f)
+    }
+
 /** Test tags for Sidebar UI tests. */
 object SidebarTestTag {
     const val ROOT = "sidebar.root"
     const val TAB_LIST = "sidebar.tabList"
+    const val UNDO_PROMPT = "sidebar.undoPrompt"
+    const val UNDO_ACTION = "sidebar.undoAction"
+    const val NOTICE_PROMPT = "sidebar.noticePrompt"
+    const val NOTICE_ACTION = "sidebar.noticeAction"
+    const val TAB_SCRUB = "sidebar.tabScrub"
+    const val TAB_SCRUB_BUBBLE = "sidebar.tabScrubBubble"
+    const val TIP_BUBBLE = "sidebar.tipBubble"
+    const val TIP_DISMISS = "sidebar.tipDismiss"
     const val BUTTONS_ROW = "sidebar.buttonsRow"
     const val TAB_ITEM = "sidebar.tabItem"
+    const val SPLIT_BACKDROP = "sidebar.splitBackdrop"
+    const val SPLIT_LINK = "sidebar.splitLink"
     const val NEW_TAB = "sidebar.newTab"
     const val CLOSE_BUTTON = "sidebar.closeButton"
     const val TOGGLE = "sidebar.toggle"
@@ -553,6 +654,7 @@ object SidebarTestTag {
     const val SEARCH_POPUP = "sidebar.searchPopup"
     const val SEARCH_FIELD = "sidebar.searchField"
     const val SEARCH_OPEN_HOME = "sidebar.searchOpenHome"
+    const val SEARCH_WEBSITE = "sidebar.searchWebsite"
     const val PINNED_TABS = "sidebar.pinnedTabs"
     const val PINNED_FOLD = "sidebar.pinnedFold"
     const val PINNED_STACK = "sidebar.pinnedStack"
@@ -560,12 +662,14 @@ object SidebarTestTag {
     const val PIN_SPACE_ITEM = "sidebar.pinSpaceItem"
     const val PINNED_CLOSE = "sidebar.pinnedClose"
     const val RENAME_FIELD = "sidebar.renameField"
+    const val URL_FIELD = "sidebar.urlField"
     const val FOLDER = "sidebar.folder"
     const val FOLDER_POPUP = "sidebar.folderPopup"
     const val MOVE_TO_FOLDER = "sidebar.moveToFolder"
     const val FOLDER_DELETE_KEEP = "sidebar.folderDeleteKeep"
     const val FOLDER_DELETE_REMOVE = "sidebar.folderDeleteRemove"
     const val RENAME_CONFIRM = "sidebar.renameConfirm"
+    const val URL_CONFIRM = "sidebar.urlConfirm"
     const val SPACE_DELETE_CONFIRM = "sidebar.spaceDeleteConfirm"
     const val AUDIO_BUTTON = "sidebar.audioButton"
     const val AUDIO_DOT = "sidebar.audioDot"
@@ -577,6 +681,9 @@ object SidebarTestTag {
     const val FLAP = "sidebar.flap"
     const val INACTIVE_HEADER = "sidebar.inactiveHeader"
     const val INACTIVE_CLOSE_ALL = "sidebar.inactiveCloseAll"
+    const val CLOSE_ALL_TABS = "sidebar.closeAllTabs"
+    const val SPLIT_WITH_TAB = "sidebar.splitWithTab"
+    const val SPLIT_BELOW_WITH_TAB = "sidebar.splitBelowWithTab"
     const val DESKTOP_TABS_HEADER = "sidebar.desktopTabsHeader"
     const val DESKTOP_TAB_SENDING = "sidebar.desktopTabSending"
 }
@@ -606,6 +713,7 @@ fun SidebarContent(
     modifier: Modifier = Modifier,
     onDockedWidthChanged: (Dp) -> Unit = {},
     onOverlayActiveChanged: (Boolean) -> Unit = {},
+    onDragCaptureChanged: (Boolean) -> Unit = {},
 ) {
     // The Sidebar's side (Sideraven Settings): on the right its placement mirrors (start is the
     // right edge, and slides and swipes run the other way); its content keeps the reading direction.
@@ -613,6 +721,16 @@ fun SidebarContent(
     val right = state.side == SidebarSide.Right
     // Haptic ticks off (Sideraven Settings): every tick in the Sidebar goes nowhere.
     val haptics = LocalHapticFeedback.current.takeIf { state.look.haptics } ?: NoHaptics
+    val currentOnDragCaptureChanged by rememberUpdatedState(onDragCaptureChanged)
+    // A tab drag keeps the pointer across the content (the host widens while it runs) and tucks a
+    // revealed overlay away once the finger leaves the Sidebar panel (ticket 45).
+    var activeDrag by remember { mutableStateOf<SidebarDragState?>(null) }
+    var dragTucked by remember { mutableStateOf(false) }
+    val onDragStateChanged: (SidebarDragState?) -> Unit = { drag ->
+        activeDrag = drag
+        dragTucked = false
+        currentOnDragCaptureChanged(drag?.item?.source == DragSource.Tab)
+    }
     CompositionLocalProvider(
         LocalHapticFeedback provides haptics,
         LocalLayoutDirection provides if (right) LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -630,7 +748,18 @@ fun SidebarContent(
                 // Test tags double as resource ids, so the benchmarks' UiAutomator can find the Sidebar.
                 .semantics { testTagsAsResourceId = true },
     ) {
-        DockedSidebar(state = state, onIntent = onIntent, onDockedWidthChanged = onDockedWidthChanged)
+        val dragCallbacks =
+            DragCallbacks(
+                onStateChanged = onDragStateChanged,
+                onTuckChanged = { dragTucked = it },
+            )
+        DockedSidebar(
+            state = state,
+            onIntent = onIntent,
+            onDockedWidthChanged = onDockedWidthChanged,
+            dragTucked = dragTucked,
+            dragCallbacks = dragCallbacks,
+        )
         // Order matters: Compose sends a touch to the top-most sibling only, so the mouse strip
         // sits underneath and the Swipe Zone (which also reacts to mouse hover) goes on top.
         if (state.isVisible && state.mode == SidebarMode.AutoHide && !state.isRevealed) {
@@ -660,7 +789,16 @@ fun SidebarContent(
         }
         // Auto-Hide's overlay; Collapsed Mode also reveals it for the Inactive Tabs Section.
         if (state.isVisible && (state.mode == SidebarMode.AutoHide || (state.mode == SidebarMode.Collapsed && state.isRevealed))) {
-            AutoHideOverlay(state = state, onIntent = onIntent, onOverlayActiveChanged = onOverlayActiveChanged, pull = pull, tray = tray, trayWidth = trayWidth)
+            AutoHideOverlay(
+                state = state,
+                onIntent = onIntent,
+                onOverlayActiveChanged = onOverlayActiveChanged,
+                pull = pull,
+                tray = tray,
+                trayWidth = trayWidth,
+                tucked = dragTucked,
+                dragCallbacks = dragCallbacks,
+            )
         } else {
             LaunchedEffect(Unit) { onOverlayActiveChanged(false) }
         }
@@ -677,14 +815,17 @@ fun SidebarContent(
                 onIntent = onIntent,
             )
         }
+        // The drag ghost lives at root level so it stays under the finger while the panel tucks away.
+        activeDrag?.let { SidebarDragGhostLayer(drag = it) }
     }
     }
 }
 
-/** Haptic feedback that does nothing (Haptic ticks off). */
-private object NoHaptics : androidx.compose.ui.hapticfeedback.HapticFeedback {
-    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
-}
+/** Drag state hooks shared by the docked Sidebar and its reveal overlay (ticket 45). */
+private class DragCallbacks(
+    val onStateChanged: (SidebarDragState?) -> Unit,
+    val onTuckChanged: (Boolean) -> Unit,
+)
 
 /** The look settings (row density, close buttons) for every row below the Sidebar's root. */
 internal val LocalSidebarLook = androidx.compose.runtime.staticCompositionLocalOf { SidebarLook() }
@@ -702,6 +843,8 @@ private fun DockedSidebar(
     state: SidebarUiState,
     onIntent: (SidebarIntent) -> Unit,
     onDockedWidthChanged: (Dp) -> Unit,
+    dragTucked: Boolean,
+    dragCallbacks: DragCallbacks,
 ) {
     val targetWidth = sidebarWidth(state.mode.takeIf { state.isVisible }, state.width)
     val dir = LocalSidebarSide.current.dir
@@ -754,18 +897,20 @@ private fun DockedSidebar(
         }
     }
 
-    if (width.value == 0f) return
+    // Only the 0 / non-0 transition is read in composition; the per-frame width values stay in
+    // layout and draw, so the Sidebar re-lays out without recomposing its content each frame.
+    val dockedShown by remember { derivedStateOf { width.value != 0f } }
+    if (!dockedShown) return
 
-    // 0 at Collapsed width, 1 at Persistent width.
-    val expansion =
-        ((width.value - CollapsedSidebarWidth.value) / (state.width.dp - CollapsedSidebarWidth.value))
-            .coerceIn(0f, 1f)
-    // Titles appear after ~60% of the expansion and vanish immediately when collapsing.
-    val titleAlpha =
-        if (state.mode == SidebarMode.Collapsed) {
-            0f
-        } else {
-            ((expansion - TITLE_REVEAL_START) / (1f - TITLE_REVEAL_START)).coerceIn(0f, 1f)
+    // 0 at Collapsed width, 1 at Persistent width; read in draw/measure, not in composition.
+    val titleAlphaState =
+        remember(state.width, state.mode) {
+            derivedStateOf { sidebarTitleAlpha(width.value, state.mode, state.width.dp.toFloat()) }
+        }
+    // The label layout threshold is a derived Boolean: composition changes only once when it flips.
+    val showLabels by
+        remember(state.width, state.mode) {
+            derivedStateOf { titleAlphaState.value > 0f }
         }
 
     val density = LocalDensity.current
@@ -773,10 +918,20 @@ private fun DockedSidebar(
         SidebarPanel(
             state = state,
             onIntent = onIntent,
-            titleAlpha = titleAlpha,
+            showLabels = showLabels,
+            labelAlpha = { titleAlphaState.value },
+            overlayTucked = dragTucked,
+            dragCallbacks = dragCallbacks,
             modifier =
                 Modifier
-                    .width(width.value.dp)
+                    .layout { measurable, constraints ->
+                        val widthPx =
+                            with(density) { width.value.dp.roundToPx() }
+                                .coerceIn(constraints.minWidth, constraints.maxWidth)
+                        val placeable =
+                            measurable.measure(constraints.copy(minWidth = widthPx, maxWidth = widthPx))
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    }
                     .graphicsLayer { translationX = slide.value.dp.toPx() * dir }
                     .testTag(SidebarTestTag.ROOT),
         )
@@ -797,6 +952,8 @@ private fun AutoHideOverlay(
     pull: RevealPull,
     tray: SidebarTray,
     trayWidth: Dp,
+    tucked: Boolean,
+    dragCallbacks: DragCallbacks,
 ) {
     val density = LocalDensity.current
     val panelWidthPx = with(density) { trayWidth.toPx() }
@@ -811,8 +968,8 @@ private fun AutoHideOverlay(
     val currentOnOverlayActiveChanged by rememberUpdatedState(onOverlayActiveChanged)
     val closeLabel = stringResource(R.string.sideraven_close_sidebar)
 
-    LaunchedEffect(state.isRevealed) {
-        if (state.isRevealed) {
+    LaunchedEffect(state.isRevealed, tucked) {
+        if (state.isRevealed && !tucked) {
             currentOnOverlayActiveChanged(true)
             if (motion.moves) {
                 // Let go mid-pull, it carries on at the finger's speed; otherwise the usual slide.
@@ -837,10 +994,12 @@ private fun AutoHideOverlay(
                 }
             } else {
                 fadeIn.animateTo(0f, motion.fade(SideravenMotion.DISMISS_MS))
-                offset.snapTo(-panelWidthPx)
-                fadeIn.snapTo(1f)
+                if (!state.isRevealed) {
+                    offset.snapTo(-panelWidthPx)
+                    fadeIn.snapTo(1f)
+                }
             }
-            currentOnOverlayActiveChanged(false)
+            if (!tucked) currentOnOverlayActiveChanged(false)
         }
     }
 
@@ -919,7 +1078,10 @@ private fun AutoHideOverlay(
         SidebarPanel(
             state = state,
             onIntent = onIntent,
-            titleAlpha = 1f,
+            showLabels = true,
+            labelAlpha = { 1f },
+            overlayTucked = tucked,
+            dragCallbacks = dragCallbacks,
             modifier =
                 Modifier
                     .width(trayWidth)
@@ -929,9 +1091,23 @@ private fun AutoHideOverlay(
                         drawRect(trayColor, topLeft = Offset(if (dir > 0f) -extra else size.width, 0f), size = Size(extra, size.height))
                     }
                     .graphicsLayer {
-                        translationX = offset.value * dir
+                        // While tucked for a Tab Drag, slide only the drawing: keeping the hit
+                        // and pointer coordinates still stops the drag pointer drifting during
+                        // the tuck animation (ticket 52).
+                        translationX = if (tucked) 0f else offset.value * dir
                         alpha = fadeIn.value
                     }
+                    .then(
+                        if (tucked) {
+                            Modifier.drawWithContent {
+                                withTransform({ translate(left = offset.value * dir, top = 0f) }) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .dragsTray(tray, panelWidthPx) { onIntent(SidebarIntent.Dismiss) }
                     .testTag(SidebarTestTag.OVERLAY_PANEL),
         )
@@ -1329,14 +1505,17 @@ private fun PrivateTitle(showLabels: Boolean) {
 }
 
 /** The Sidebar's column: Tab List, Divider, Sidebar Controls. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SidebarPanel(
     state: SidebarUiState,
     onIntent: (SidebarIntent) -> Unit,
-    titleAlpha: Float,
+    showLabels: Boolean,
+    labelAlpha: () -> Float,
+    overlayTucked: Boolean,
+    dragCallbacks: DragCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    val showLabels = titleAlpha > 0f
     // The frame's geometry, for pieces that paint its gradient aligned to where they sit (45).
     var frameTopInRoot by remember { mutableFloatStateOf(0f) }
     var frameHeightPx by remember { mutableFloatStateOf(0f) }
@@ -1362,7 +1541,16 @@ private fun SidebarPanel(
                 .fillMaxHeight()
                 // Only what Fenix's own content padding doesn't already clear (web pages pad, home doesn't).
                 .remainingInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + if (LocalSidebarSide.current.dir < 0f) WindowInsetsSides.End else WindowInsetsSides.Start),
+                    insets =
+                        WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Vertical + if (LocalSidebarSide.current.dir < 0f) WindowInsetsSides.End else WindowInsetsSides.Start,
+                        ),
+                    // The tablet's navigation handle hides between touches and pops in on touch; the
+                    // Sidebar pads by its resting size so the address bar (the sill) stays still.
+                    resting =
+                        WindowInsets.navigationBarsIgnoringVisibility.only(
+                            WindowInsetsSides.Vertical + if (LocalSidebarSide.current.dir < 0f) WindowInsetsSides.End else WindowInsetsSides.Start,
+                        ),
                 )
                 .onGloballyPositioned { drag.contentTop = it.boundsInRoot().top },
     ) {
@@ -1373,6 +1561,14 @@ private fun SidebarPanel(
         val spaceIconBounds = remember { mutableStateMapOf<String, Rect>() }
         var listOrigin by remember { mutableStateOf(Offset.Zero) }
         var spaceDropTarget by remember { mutableStateOf<String?>(null) }
+        SideEffect {
+            SidebarTabDragGate.updateOverlay(
+                sidebarTabDragOverlayCoversContent(state.mode, state.isVisible, state.isRevealed) && !overlayTucked,
+            )
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose { SidebarTabDragGate.clear() }
+        }
         // The pinned block (drop a tab there to pin it to the Space) and the Essentials Section.
         // A section under the finger lights up as the drop target.
         val hoveredZone = drag.hovered
@@ -1474,6 +1670,8 @@ private fun SidebarPanel(
         fun maxHeightDp(px: Float?) = px?.let { with(density) { it.toDp() } } ?: (panelHeight * ((1f - SectionSizing.TAB_LIST_SHARE) / 2f))
         // An empty section takes no room; during a drag the drag layer draws its target instead.
         val essentialsShown = state.essentials.isNotEmpty()
+        // The page on screen, for "Replace with current URL" in the pin menus.
+        val currentPage = state.allTabs.firstOrNull { it.isSelected }
         // Dividers take the Space's own colour when it has one; a Space on the default colour keeps the neutral line.
         val dividerTint = spaceDividerTint(state.currentSpace?.accent)
         // Above the section, so a newly pinned Essential is known across mode and layout changes.
@@ -1496,6 +1694,8 @@ private fun SidebarPanel(
                     dropTarget = essentialsHighlight,
                     canPinToSpace = state.spaces.isNotEmpty(),
                     reopenOnTap = state.essentialTap == PinTapAction.Reopen,
+                    currentUrl = currentPage?.url,
+                    currentTitle = currentPage?.title,
                 )
             }
             // The Divider between the Essentials Section and the Tab List; a grab bar in Arrange Mode.
@@ -1506,30 +1706,33 @@ private fun SidebarPanel(
             if (state.desktopSendingOn && !state.isPrivate && state.currentSpace?.isLocal == false &&
                 state.allTabs.firstOrNull { it.id == tabId }?.let { pt.dweep.sideraven.sync.desktopSendableUrl(it.url) } == true
             ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sideraven_send_to_desktop)) },
+                SideravenMenuItem(
+                    text = stringResource(R.string.sideraven_send_to_desktop),
                     onClick = {
                         dismiss()
                         onIntent(SidebarIntent.SendToDesktop(tabId))
                     },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_device_desktop_send_24) },
                 )
             }
             // Unload: not for the tab on screen, nor one already asleep.
             state.allTabs.firstOrNull { it.id == tabId }?.takeUnless { it.isSelected || it.sleeping }?.let {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sideraven_unload)) },
+                SideravenMenuItem(
+                    text = stringResource(R.string.sideraven_unload),
                     onClick = {
                         dismiss()
                         onIntent(SidebarIntent.UnloadTab(tabId))
                     },
+                    leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_zen_moon) },
                 )
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.sideraven_unload_others)) },
+            SideravenMenuItem(
+                text = stringResource(R.string.sideraven_unload_others),
                 onClick = {
                     dismiss()
                     onIntent(SidebarIntent.UnloadOthers(UnloadOthersFrom.Tab(tabId)))
                 },
+                leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_zen_moon) },
             )
             if (state.spaces.isNotEmpty()) {
                 PinToSpaceMenuItem(block = state.spacePinBlock) {
@@ -1588,6 +1791,8 @@ private fun SidebarPanel(
                     dropTarget = pinHighlight,
                     resizing = dragging,
                     reopenOnTap = state.pinnedTap == PinTapAction.Reopen,
+                    currentUrl = currentPage?.url,
+                    currentTitle = currentPage?.title,
                 )
             }
             if (state.arranging) {
@@ -1681,6 +1886,16 @@ private fun SidebarPanel(
         val currentOnIntent by rememberUpdatedState(onIntent)
         var menuTabId by remember { mutableStateOf<String?>(null) }
         var pendingMenuTabId by remember { mutableStateOf<String?>(null) }
+        val dwellScope = rememberCoroutineScope()
+        var dwellJob by remember { mutableStateOf<Job?>(null) }
+        var dwellTarget by remember { mutableStateOf<SidebarDwellTarget?>(null) }
+        var dwellFired by remember { mutableStateOf(false) }
+        var activeReorderTargetId by remember { mutableStateOf<String?>(null) }
+        var contentDragActive by remember { mutableStateOf(false) }
+        var contentLatched by remember { mutableStateOf(false) }
+        val reorderTickSlot = remember { arrayOfNulls<String>(1) }
+        val rootView = LocalView.current
+        val splitPhone = isSplitPhone(LocalConfiguration.current.smallestScreenWidthDp)
         val reorderState =
             createListReorderState(
                 listState = listState,
@@ -1688,6 +1903,11 @@ private fun SidebarPanel(
                     val fromId = (from.key as? String)?.takeIf(::isActiveTabKey)
                     val toId = (to.key as? String)?.takeIf(::isActiveTabKey)
                     if (fromId != null && toId != null) {
+                        activeReorderTargetId = toId
+                        if (reorderTickSlot[0] != toId) {
+                            reorderTickSlot[0] = toId
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        }
                         currentOnIntent(SidebarIntent.MoveTab(fromId, toId, movedDown = to.index > from.index))
                     }
                 },
@@ -1705,6 +1925,78 @@ private fun SidebarPanel(
                 menuTabId = pendingMenuTabId
                 pendingMenuTabId = null
             }
+        }
+        fun currentDropRows(): List<SidebarDropRow> =
+            listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+                val itemKey = info.key as? String ?: return@mapNotNull null
+                when {
+                    itemKey.startsWith(INACTIVE_KEY_PREFIX) ->
+                        SidebarDropRow(
+                            tabId = itemKey.removePrefix(INACTIVE_KEY_PREFIX),
+                            inactive = true,
+                            offset = info.offset.toFloat(),
+                            size = info.size.toFloat(),
+                        )
+                    isActiveTabKey(itemKey) ->
+                        SidebarDropRow(
+                            tabId = itemKey,
+                            inactive = false,
+                            offset = info.offset.toFloat(),
+                            size = info.size.toFloat(),
+                        )
+                    else -> null
+                }
+            }
+        fun dragRegion(
+            position: Offset,
+            tabDragging: Boolean,
+        ): SidebarTabDragRegion {
+            val root = listOrigin + position
+            val panel = drag.tabList
+            val overlay = sidebarTabDragOverlayCoversContent(state.mode, state.isVisible, state.isRevealed)
+            val latched = splitPhone && contentLatched
+            val tucks =
+                tabDragging &&
+                    sidebarTabDragTucksOverlay(root.x, panel.left, panel.right, overlay, alreadyTucked = latched)
+            return sidebarTabDragRegion(root.x, panel.left, panel.right, overlay && !tucks, contentLatched = latched)
+        }
+        fun updateDwell(
+            target: SidebarDwellTarget?,
+            draggedId: String?,
+        ) {
+            if (dwellFired || target == null || draggedId == null) {
+                dwellJob?.cancel()
+                dwellJob = null
+                dwellTarget = null
+                return
+            }
+            if (target == dwellTarget && dwellJob?.isActive == true) return
+            dwellJob?.cancel()
+            dwellTarget = target
+            dwellJob =
+                dwellScope.launch {
+                    delay(SIDEBAR_SPLIT_DWELL_MS)
+                    if (dwellTarget == target && !dwellFired) {
+                        dwellFired = true
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        when (target) {
+                            is SidebarDwellTarget.RowSplit -> {
+                                val secondTabId = target.secondTabId ?: draggedId
+                                if (secondTabId != target.firstTabId) {
+                                    currentOnIntent(SidebarIntent.SplitWithTab(tabId = secondTabId, firstTabId = target.firstTabId))
+                                }
+                            }
+                            is SidebarDwellTarget.AddPane ->
+                                currentOnIntent(SidebarIntent.AddSplitPane(draggedId))
+                        }
+                    }
+                }
+        }
+        fun windowPointer(position: Offset): Offset {
+            val loc = IntArray(2)
+            rootView.getLocationInWindow(loc)
+            val root = listOrigin + position
+            return Offset(loc[0] + root.x, loc[1] + root.y)
         }
 
         CompositionLocalProvider(LocalTabMenuExtras provides tabMenuExtras) {
@@ -1727,7 +2019,236 @@ private fun SidebarPanel(
                     override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 0.dp
                 }
             }
-        Box(Modifier.weight(1f).clipToBounds()) {
+        val splitGroupModel = splitGroupBackdropModel(state.tabs, state.splitDisplayed)
+        // Live root-coordinate spans of each split row, updated by the rows themselves (including
+        // drag and placement motion). Old keys stay tracked through the dissolve fade-out.
+        val splitRowBounds = remember { mutableStateMapOf<String, SplitGroupRowSpan>() }
+        var trackedSplitKeys by remember { mutableStateOf(splitGroupModel?.rowKeys?.toSet().orEmpty()) }
+        LaunchedEffect(splitGroupModel?.rowKeys) {
+            val keys = splitGroupModel?.rowKeys ?: return@LaunchedEffect
+            val next = trackedSplitKeys + keys
+            if (next != trackedSplitKeys) trackedSplitKeys = next
+        }
+        val sidebarDir = LocalSidebarSide.current.dir
+        val scrubEnabled = showLabels && !state.arranging && LocalSidebarLook.current.tabScrubbing
+        val bubbleEdgePx = with(density) { (SCRUB_HANDLE_INSET_DP + SCRUB_HANDLE_WIDTH_DP).dp.toPx() }
+        val bubbleGapPx = with(density) { SCRUB_BUBBLE_GAP_DP.dp.toPx() }
+        val scrubSnapPx = with(density) { 16.dp.toPx() }
+        val scrubTouchWidthPx = with(density) { SCRUB_HANDLE_TOUCH_WIDTH_DP.dp.toPx() }
+        val scrubTouchHeightPx = with(density) { SCRUB_HANDLE_TOUCH_HEIGHT_DP.dp.toPx() }
+        val scrubBlockPadPx = with(density) { SCRUB_HANDLE_BLOCK_PAD_DP.dp.toPx() }
+        val scrubPillWidthPx = with(density) { SCRUB_HANDLE_WIDTH_DP.dp.toPx() }
+        val scrubPillHeightPx = with(density) { SCRUB_HANDLE_HEIGHT_DP.dp.toPx() }
+        val scrubPillInsetPx = with(density) { SCRUB_HANDLE_INSET_DP.dp.toPx() }
+        var listWidthPx by remember { mutableFloatStateOf(0f) }
+        var listHeightPx by remember { mutableFloatStateOf(0f) }
+        var scrubActive by remember { mutableStateOf(false) }
+        var scrubFingerY by remember { mutableFloatStateOf(0f) }
+        var bubbleWidthPx by remember { mutableIntStateOf(0) }
+        var bubbleHeightPx by remember { mutableIntStateOf(0) }
+        var scrubReleaseY by remember { mutableStateOf<Float?>(null) }
+        val scrubCanScroll by remember(listState) {
+            derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
+        }
+        val scrubHandleShown = scrubHandleVisible(scrubEnabled, scrubCanScroll)
+        var scrubTipAnchor by remember { mutableStateOf<TipAnchor?>(null) }
+        val tipsRevision by SideravenTips.revision.collectAsState()
+        LaunchedEffect(scrubHandleShown, scrubTipAnchor, tipsRevision) {
+            val anchor = scrubTipAnchor
+            if (!scrubHandleShown) {
+                SideravenTips.dismissIfActive(SideravenTip.TabScrub)
+                return@LaunchedEffect
+            }
+            if (anchor != null) {
+                SideravenTips.request(
+                    tip = SideravenTip.TabScrub,
+                    anchor = anchor,
+                    surface = TipSurface.Main,
+                    context = TipContext(tabScrubAvailable = true),
+                )
+            }
+        }
+        fun currentScrubSpans(): List<ScrubTabSpan> =
+            listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
+                val key = info.key as? String ?: return@mapNotNull null
+                val id =
+                    when {
+                        key.startsWith(INACTIVE_KEY_PREFIX) -> key.removePrefix(INACTIVE_KEY_PREFIX)
+                        isActiveTabKey(key) -> key
+                        else -> return@mapNotNull null
+                    }
+                ScrubTabSpan(id, info.offset.toFloat(), info.size.toFloat())
+            }
+        val scrubHoveredTabId by remember(listState) {
+            derivedStateOf {
+                if (!scrubActive) return@derivedStateOf null
+                scrubTabAt(currentScrubSpans(), scrubFingerY, scrubSnapPx)
+            }
+        }
+        LaunchedEffect(scrubReleaseY) {
+            val releasedY = scrubReleaseY ?: return@LaunchedEffect
+            withFrameNanos { }
+            val target = scrubTabAt(currentScrubSpans(), releasedY, scrubSnapPx)
+            scrubReleaseY = null
+            if (target != null) currentOnIntent(SidebarIntent.SelectTab(target))
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                .clipToBounds()
+                .onSizeChanged {
+                    listWidthPx = it.width.toFloat()
+                    listHeightPx = it.height.toFloat()
+                }
+                // Ticket 37: the pill's hold-to-arm scrub is watched by this ancestor, not by the
+                // overlay itself. Keeping the touch target transparent to hit testing lets a
+                // horizontal swipe that starts there reach the row's SwipeToClose underneath
+                // (ticket 11). A quick tap on the pill is a no-op; horizontal/early movement is
+                // left unconsumed for the row/list.
+                .pointerInput(
+                    listState,
+                    scrubEnabled,
+                    sidebarDir,
+                    haptics,
+                    scrubSnapPx,
+                    overlayRow,
+                    scrubTouchWidthPx,
+                    scrubTouchHeightPx,
+                ) {
+                    if (!scrubEnabled) return@pointerInput
+                    awaitEachGesture {
+                        val down =
+                            awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial,
+                            )
+                        val bottomInset =
+                            if (overlayRow) {
+                                (rowHeightPx * buttonsShown).coerceIn(0f, listHeightPx)
+                            } else {
+                                0f
+                            }
+                        if (!listState.canScrollForward && !listState.canScrollBackward) {
+                            return@awaitEachGesture
+                        }
+                        if (!scrubHandleHit(
+                                viewportWidth = listWidthPx,
+                                viewportHeight = listHeightPx,
+                                bottomInset = bottomInset,
+                                dir = sidebarDir,
+                                touchWidth = scrubTouchWidthPx,
+                                touchHeight = scrubTouchHeightPx,
+                                x = down.position.x,
+                                y = down.position.y,
+                            )
+                        ) {
+                            return@awaitEachGesture
+                        }
+                        var currentY = down.position.y
+                        val phase =
+                            withTimeoutOrNull<ScrubHoldPhase>(SCRUB_HOLD_MS) {
+                                var outcome = ScrubHoldPhase.Cancelled
+                                while (outcome == ScrubHoldPhase.Cancelled) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change =
+                                        event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null) {
+                                        outcome = ScrubHoldPhase.Cancelled
+                                        break
+                                    }
+                                    if (!change.pressed) {
+                                        // Quick tap on the pill: swallow the release so the row
+                                        // underneath does not select, and do nothing.
+                                        event.changes.forEach { it.consume() }
+                                        outcome = ScrubHoldPhase.Tap
+                                        break
+                                    }
+                                    val dx = change.position.x - down.position.x
+                                    val dy = change.position.y - down.position.y
+                                    val travel = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                                    val heldMs = change.uptimeMillis - down.uptimeMillis
+                                    when {
+                                        scrubHoldArmed(heldMs, travel, viewConfiguration.touchSlop) -> {
+                                            currentY = change.position.y
+                                            outcome = ScrubHoldPhase.Armed
+                                            break
+                                        }
+                                        travel > viewConfiguration.touchSlop -> {
+                                            // Moved before the hold armed: leave every event
+                                            // unconsumed for Swipe to close or the list's scroll.
+                                            outcome = ScrubHoldPhase.Moved
+                                            break
+                                        }
+                                        else -> currentY = change.position.y
+                                    }
+                                }
+                                outcome
+                            } ?: ScrubHoldPhase.Armed
+                        if (phase != ScrubHoldPhase.Armed) return@awaitEachGesture
+
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        scrubActive = true
+                        scrubFingerY = currentY
+                        var released = false
+                        var releasedY = currentY
+                        var lastY = currentY
+                        // Silence on grab: remember the row, don't tick.
+                        var hoveredTab = scrubTabAt(currentScrubSpans(), currentY, scrubSnapPx)
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                // Once armed claim every pointer (including palms) at Initial so
+                                // the list and rows never see the drag.
+                                event.changes.forEach { it.consume() }
+                                if (!change.pressed) {
+                                    released = true
+                                    releasedY = change.position.y
+                                    scrubFingerY = change.position.y
+                                    break
+                                }
+                                val dy = change.position.y - lastY
+                                lastY = change.position.y
+                                scrubFingerY = change.position.y
+                                if (dy != 0f) {
+                                    val viewportHeight = listHeightPx
+                                    val spans =
+                                        listState.layoutInfo.visibleItemsInfo.map { info ->
+                                            ScrubItemSpan(info.index, info.offset.toFloat(), info.size.toFloat())
+                                        }
+                                    val maxScroll =
+                                        scrubMaxScroll(
+                                            viewportHeightPx = viewportHeight,
+                                            totalItemsCount = listState.layoutInfo.totalItemsCount,
+                                            visible = spans,
+                                        )
+                                    val delta = scrubScrollDelta(dy, viewportHeight, maxScroll)
+                                    if (delta != 0f) listState.dispatchRawDelta(delta)
+                                }
+                                val tab = scrubTabAt(currentScrubSpans(), change.position.y, scrubSnapPx)
+                                if (scrubTabChanged(hoveredTab, tab)) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                }
+                                hoveredTab = tab
+                            }
+                        } finally {
+                            scrubActive = false
+                            scrubFingerY = 0f
+                            // Let the last dispatched scroll lay out, then land on the row under
+                            // the finger (if any) and select it.
+                            scrubReleaseY = if (released) releasedY else null
+                        }
+                    }
+                },
+        ) {
+            // Every tab's long-press menu offers Close all tabs for the current Space.
+            val closeAllTabs = state.currentSpace?.let { space -> { onIntent(SidebarIntent.CloseUnpinnedTabs(space.id)) } }
+            SplitGroupBackdropLayer(
+                model = splitGroupModel,
+                rowBounds = splitRowBounds,
+                color = rememberSplitGroupBackdropColor(state),
+                modifier = Modifier.matchParentSize(),
+            )
             LazyColumn(
                 state = listState,
                 // The buttons row rides this edge (below): the last row's space shrinks with it.
@@ -1744,10 +2265,46 @@ private fun SidebarPanel(
                         .sidebarListPressAndDrag(
                             listState = listState,
                             reorderState = reorderState,
+                            canStartLongPress = { position ->
+                                if (!scrubEnabled || !scrubHandleShown) {
+                                    true
+                                } else {
+                                    val bottomInset =
+                                        if (overlayRow) {
+                                            (rowHeightPx * buttonsShown).coerceIn(0f, listHeightPx)
+                                        } else {
+                                            0f
+                                        }
+                                    !scrubHandleBlocksLongPress(
+                                        viewportWidth = listWidthPx,
+                                        viewportHeight = listHeightPx,
+                                        bottomInset = bottomInset,
+                                        dir = sidebarDir,
+                                        touchWidth = scrubTouchWidthPx,
+                                        touchHeight = scrubTouchHeightPx,
+                                        pad = scrubBlockPadPx,
+                                        x = position.x,
+                                        y = position.y,
+                                    )
+                                }
+                            },
                             onDragMove = { position ->
                                 draggingTabKey = reorderState.draggingItemKey as? String
                                 val key = draggingTabKey
+                                val dragId =
+                                    key
+                                        ?.takeUnless { it == LIST_HEADER_KEY || it == INACTIVE_HEADER_KEY }
+                                        ?.removePrefix(INACTIVE_KEY_PREFIX)
                                 if (drag.item == null && key != null) {
+                                    dwellJob?.cancel()
+                                    dwellJob = null
+                                    dwellTarget = null
+                                    dwellFired = false
+                                    activeReorderTargetId = null
+                                    reorderTickSlot[0] = null
+                                    contentDragActive = false
+                                    contentLatched = false
+                                    SidebarTabDragGate.updateContentLatched(false)
                                     val id = key.removePrefix(INACTIVE_KEY_PREFIX)
                                     state.allTabs.firstOrNull { it.id == id }?.let { tab ->
                                         // Where the finger holds the row, from the row's centre.
@@ -1755,18 +2312,112 @@ private fun SidebarPanel(
                                         val rowCentre = row?.let { Offset(drag.tabList.width / 2f, it.offset + it.size / 2f) }
                                         val grab = rowCentre?.let { position - it } ?: Offset.Zero
                                         drag.start(DragItem(DragSource.Tab, tab.title, tab.url, tab.icon, grab), listOrigin + position)
+                                        dragCallbacks.onStateChanged(drag)
                                     }
                                 }
                                 drag.move(listOrigin + position)
                                 spaceDropTarget = draggingTabKey?.let { spaceAt(position) }
+                                if (dragId != null) {
+                                    val rootPoint = listOrigin + position
+                                    val panel = drag.tabList
+                                    val overlay =
+                                        sidebarTabDragOverlayCoversContent(state.mode, state.isVisible, state.isRevealed)
+                                    val latched = splitPhone && contentLatched
+                                    val tucks =
+                                        sidebarTabDragTucksOverlay(
+                                            rootPoint.x,
+                                            panel.left,
+                                            panel.right,
+                                            overlay,
+                                            alreadyTucked = latched,
+                                        )
+                                    if (splitPhone && tucks) contentLatched = true
+                                    dragCallbacks.onTuckChanged(tucks)
+                                    if (overlay) SidebarTabDragGate.updateOverlay(!tucks)
+                                    SidebarTabDragGate.updateContentLatched(splitPhone && contentLatched)
+                                }
+                                val region = dragRegion(position, tabDragging = dragId != null)
+                                if (dragId != null && !dwellFired) {
+                                    val selectedId = state.tabs.firstOrNull { it.isSelected }?.id
+                                    val target =
+                                        if (region == SidebarTabDragRegion.Panel) {
+                                            sidebarSplitDwellTarget(
+                                                draggedTabId = dragId,
+                                                draggedY = position.y,
+                                                rows = currentDropRows(),
+                                                splitPaneIds = state.tabs.filter { it.split }.map { it.id },
+                                                selectedTabId = selectedId,
+                                                phone = splitPhone,
+                                                activeTargetOverride =
+                                                    if (draggingTabKey != null && !key.startsWith(INACTIVE_KEY_PREFIX)) activeReorderTargetId else null,
+                                            )
+                                        } else {
+                                            null
+                                        }
+                                    updateDwell(target, dragId)
+                                    val windowPoint = windowPointer(position)
+                                    contentDragActive =
+                                        if (region == SidebarTabDragRegion.Content) {
+                                            SplitPanes.active?.onSidebarTabDrag(
+                                                tabId = dragId,
+                                                windowX = windowPoint.x,
+                                                windowY = windowPoint.y,
+                                            ) == true
+                                        } else {
+                                            if (contentDragActive) SplitPanes.active?.onSidebarTabDragEnd()
+                                            false
+                                        }
+                                } else if (contentDragActive) {
+                                    SplitPanes.active?.onSidebarTabDragEnd()
+                                    contentDragActive = false
+                                }
                             },
                             onDragFinished = { key, position ->
                                 val y = position.y
+                                val tabId = key?.takeUnless { it == LIST_HEADER_KEY || it == INACTIVE_HEADER_KEY }?.removePrefix(INACTIVE_KEY_PREFIX)
+                                val overlayCovers =
+                                    sidebarTabDragOverlayCoversContent(state.mode, state.isVisible, state.isRevealed)
+                                val releaseRoot = listOrigin + position
+                                val releasePanel = drag.tabList
+                                val tuckedAtRelease =
+                                    tabId != null &&
+                                        sidebarTabDragTucksOverlay(
+                                            releaseRoot.x,
+                                            releasePanel.left,
+                                            releasePanel.right,
+                                            overlayCovers,
+                                            alreadyTucked = splitPhone && contentLatched,
+                                        )
+                                val hadActiveDrag = drag.item != null
                                 val zone = drag.end()
                                 val spaceTarget = spaceDropTarget
                                 spaceDropTarget = null
                                 draggingTabKey = null
-                                val tabId = key?.takeUnless { it == LIST_HEADER_KEY || it == INACTIVE_HEADER_KEY }?.removePrefix(INACTIVE_KEY_PREFIX)
+                                dwellJob?.cancel()
+                                dwellJob = null
+                                dwellTarget = null
+                                val windowPoint = windowPointer(position)
+                                val releaseRegion = dragRegion(position, tabDragging = tabId != null)
+                                if (overlayCovers) SidebarTabDragGate.updateOverlay(!tuckedAtRelease)
+                                val contentDrop =
+                                    if (tabId != null && !dwellFired && releaseRegion == SidebarTabDragRegion.Content) {
+                                        SplitPanes.active?.onSidebarTabDrop(tabId, windowPoint.x, windowPoint.y) == true
+                                    } else {
+                                        false
+                                    }
+                                SplitPanes.active?.onSidebarTabDragEnd()
+                                contentDragActive = false
+                                contentLatched = false
+                                SidebarTabDragGate.updateContentLatched(false)
+                                // Dropped into a split/content from a revealed Auto-Hide or Collapsed overlay:
+                                // the overlay stays tucked away. On tablets returning into the panel keeps it
+                                // open; on phones an overlay tuck stays latched for the rest of the drag.
+                                if (tabId != null && overlayCovers && (contentDrop || tuckedAtRelease)) {
+                                    onIntent(SidebarIntent.Dismiss)
+                                }
+                                if (hadActiveDrag) dragCallbacks.onStateChanged(null)
+                                dragCallbacks.onTuckChanged(false)
+                                val dropFired = dwellFired || contentDrop
                                 val inactiveHeaderY =
                                     listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == INACTIVE_HEADER_KEY }?.offset?.toFloat()
                                 // Bottom up, the section is above the tabs: past its last row is out of it.
@@ -1774,44 +2425,81 @@ private fun SidebarPanel(
                                     listState.layoutInfo.visibleItemsInfo
                                         .filter { (it.key as? String)?.let { k -> k == INACTIVE_HEADER_KEY || k.startsWith(INACTIVE_KEY_PREFIX) } == true }
                                         .maxOfOrNull { (it.offset + it.size).toFloat() }
-                                when {
-                                    tabId == null -> Unit
-                                    // Dropped on Pin: pin it to this Space.
-                                    zone == DragZone.Pin -> {
-                                        haptics.performHapticFeedback(
-                                            if (state.spacePinBlock == null) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
-                                        )
-                                        onIntent(SidebarIntent.PinToSpace(tabId))
+                                val dropRows = currentDropRows()
+                                val settledHaptic =
+                                    when {
+                                        tabId == null -> false
+                                        // The split controller (content drop) or the dwell tick already confirmed.
+                                        contentDrop || dropFired -> true
+                                        // Dropped on Pin: pin it to this Space.
+                                        zone == DragZone.Pin -> {
+                                            haptics.performHapticFeedback(
+                                                if (state.spacePinBlock == null) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
+                                            )
+                                            onIntent(SidebarIntent.PinToSpace(tabId))
+                                            true
+                                        }
+                                        // Dropped on another Space's icon: the tab moves there.
+                                        spaceTarget != null -> {
+                                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                            onIntent(SidebarIntent.MoveTabToSpace(tabId, spaceTarget))
+                                            true
+                                        }
+                                        // Dropped on Essentials: pin (refusals explain themselves).
+                                        zone == DragZone.Essentials -> {
+                                            haptics.performHapticFeedback(
+                                                if (state.pinBlock == null) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
+                                            )
+                                            onIntent(SidebarIntent.PinTab(tabId))
+                                            true
+                                        }
+                                        // Ticket 15: splits start only after the dwell fires; a quick drop
+                                        // keeps the ordinary reorder/reactivate behaviour.
+                                        else -> {
+                                            when (
+                                                val drop =
+                                                    classifySidebarTabDrop(
+                                                        draggedTabId = tabId,
+                                                        draggedInactive = key.startsWith(INACTIVE_KEY_PREFIX),
+                                                        droppedY = y,
+                                                        rows = dropRows,
+                                                        inactiveHeaderY = inactiveHeaderY,
+                                                        inactiveEndY = inactiveEndY,
+                                                        bottomUp = bottomUp,
+                                                    )
+                                            ) {
+                                                is SidebarTabDrop.Split -> onIntent(SidebarIntent.ReactivateTab(drop.inactiveTabId))
+                                                is SidebarTabDrop.Reactivate -> onIntent(SidebarIntent.ReactivateTab(drop.tabId))
+                                                else -> Unit
+                                            }
+                                            false
+                                        }
                                     }
-                                    // Dropped on another Space's icon: the tab moves there.
-                                    spaceTarget != null -> {
-                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                        onIntent(SidebarIntent.MoveTabToSpace(tabId, spaceTarget))
-                                    }
-                                    // Dropped on Essentials: pin (refusals explain themselves).
-                                    zone == DragZone.Essentials -> {
-                                        haptics.performHapticFeedback(
-                                            if (state.pinBlock == null) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
-                                        )
-                                        onIntent(SidebarIntent.PinTab(tabId))
-                                    }
-                                    // An inactive tab dropped among the active tabs (above the Inactive header; below the section, bottom up): reactivate it.
-                                    key.startsWith(INACTIVE_KEY_PREFIX) && !bottomUp && inactiveHeaderY != null && y < inactiveHeaderY ->
-                                        onIntent(SidebarIntent.ReactivateTab(tabId))
-                                    key.startsWith(INACTIVE_KEY_PREFIX) && bottomUp && inactiveEndY != null && y > inactiveEndY ->
-                                        onIntent(SidebarIntent.ReactivateTab(tabId))
-                                    else -> Unit
-                                }
+                                if (!settledHaptic) haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                dwellFired = false
+                                activeReorderTargetId = null
+                                reorderTickSlot[0] = null
                             },
                         )
                         .onGloballyPositioned {
-                            listOrigin = it.boundsInRoot().topLeft
-                            drag.tabList = it.boundsInRoot()
+                            val bounds = it.boundsInRoot()
+                            listOrigin = bounds.topLeft
+                            drag.tabList = bounds
+                            val location = IntArray(2)
+                            rootView.getLocationInWindow(location)
+                            val overlay =
+                                sidebarTabDragOverlayCoversContent(state.mode, state.isVisible, state.isRevealed) &&
+                                    !overlayTucked
+                            SidebarTabDragGate.updatePanel(
+                                left = location[0] + bounds.left,
+                                right = location[0] + bounds.right,
+                                overlay = overlay,
+                            )
                         }
                         .graphicsLayer { spaceEnter.apply(this) }
                         .testTag(SidebarTestTag.TAB_LIST),
                 // Bottom up: a short list rests on the bottom edge.
-                verticalArrangement = Arrangement.spacedBy(2.dp, if (bottomUp) Alignment.Bottom else Alignment.Top),
+                verticalArrangement = Arrangement.spacedBy(TAB_ROW_GAP, if (bottomUp) Alignment.Bottom else Alignment.Top),
             ) {
                 item(key = LIST_HEADER_KEY) { Spacer(Modifier.height(8.dp)) }
                 // Top down: the tabs, then the Inactive and Desktop Tabs sections. Bottom up mirrors it, so the
@@ -1856,7 +2544,7 @@ private fun SidebarPanel(
                             SwipeToCloseTabItem(
                                 tab = tab,
                                 showLabels = true,
-                                labelAlpha = titleAlpha,
+                                labelAlpha = labelAlpha,
                                 menuOpen = menuTabId == tab.id,
                                 onMenuRequest = { menuTabId = tab.id },
                                 onMenuDismiss = { menuTabId = null },
@@ -1869,6 +2557,8 @@ private fun SidebarPanel(
                                 onMoveUp = null,
                                 onMoveDown = null,
                                 onToggleMute = { onIntent(SidebarIntent.ToggleMute(tab.id)) },
+                                onCloseAll = closeAllTabs,
+                                onSplitWithTab = if (tab.isSelected) null else { { orientation -> onIntent(SidebarIntent.SplitWithTab(tab.id, orientation = orientation)) } },
                                 isDragging = reorderState.draggingItemKey == INACTIVE_KEY_PREFIX + tab.id,
                             )
                             }
@@ -1877,13 +2567,27 @@ private fun SidebarPanel(
                 }
 
                 itemsIndexed(state.tabs, key = { _, tab -> tab.id }) { index, tab ->
-                    SidebarReorderableItem(state = reorderState, key = tab.id, position = tabsStart + index) {
+                    SidebarReorderableItem(
+                        state = reorderState,
+                        key = tab.id,
+                        position = tabsStart + index,
+                        onBoundsChanged =
+                            if (tab.id in trackedSplitKeys) {
+                                { top, height ->
+                                    val span = SplitGroupRowSpan(top, height)
+                                    if (splitRowBounds[tab.id] != span) splitRowBounds[tab.id] = span
+                                }
+                            } else {
+                                null
+                            },
+                        onBoundsRemoved = if (tab.id in trackedSplitKeys) { { splitRowBounds.remove(tab.id) } } else null,
+                    ) {
                         val above = state.tabs.getOrNull(index - 1)
                         val below = state.tabs.getOrNull(index + 1)
                         SwipeToCloseTabItem(
                             tab = tab,
                             showLabels = showLabels,
-                            labelAlpha = titleAlpha,
+                            labelAlpha = labelAlpha,
                             isDragging = reorderState.draggingItemKey == tab.id,
                             menuOpen = menuTabId == tab.id,
                             onMenuRequest = { menuTabId = tab.id },
@@ -1896,18 +2600,34 @@ private fun SidebarPanel(
                             onMoveUp = above?.let { { onIntent(SidebarIntent.MoveTab(tab.id, it.id, movedDown = false)) } },
                             onMoveDown = below?.let { { onIntent(SidebarIntent.MoveTab(tab.id, it.id, movedDown = true)) } },
                             onToggleMute = { onIntent(SidebarIntent.ToggleMute(tab.id)) },
+                            onCloseAll = closeAllTabs,
+                            onSplitWithTab = if (tab.isSelected) null else { { orientation -> onIntent(SidebarIntent.SplitWithTab(tab.id, orientation = orientation)) } },
                         )
                     }
                 }
                 } else {
                 itemsIndexed(state.tabs, key = { _, tab -> tab.id }) { index, tab ->
-                    SidebarReorderableItem(state = reorderState, key = tab.id, position = tabsStart + index) {
+                    SidebarReorderableItem(
+                        state = reorderState,
+                        key = tab.id,
+                        position = tabsStart + index,
+                        onBoundsChanged =
+                            if (tab.id in trackedSplitKeys) {
+                                { top, height ->
+                                    val span = SplitGroupRowSpan(top, height)
+                                    if (splitRowBounds[tab.id] != span) splitRowBounds[tab.id] = span
+                                }
+                            } else {
+                                null
+                            },
+                        onBoundsRemoved = if (tab.id in trackedSplitKeys) { { splitRowBounds.remove(tab.id) } } else null,
+                    ) {
                         val above = state.tabs.getOrNull(index - 1)
                         val below = state.tabs.getOrNull(index + 1)
                         SwipeToCloseTabItem(
                             tab = tab,
                             showLabels = showLabels,
-                            labelAlpha = titleAlpha,
+                            labelAlpha = labelAlpha,
                             isDragging = reorderState.draggingItemKey == tab.id,
                             menuOpen = menuTabId == tab.id,
                             onMenuRequest = { menuTabId = tab.id },
@@ -1920,6 +2640,8 @@ private fun SidebarPanel(
                             onMoveUp = above?.let { { onIntent(SidebarIntent.MoveTab(tab.id, it.id, movedDown = false)) } },
                             onMoveDown = below?.let { { onIntent(SidebarIntent.MoveTab(tab.id, it.id, movedDown = true)) } },
                             onToggleMute = { onIntent(SidebarIntent.ToggleMute(tab.id)) },
+                            onCloseAll = closeAllTabs,
+                            onSplitWithTab = if (tab.isSelected) null else { { orientation -> onIntent(SidebarIntent.SplitWithTab(tab.id, orientation = orientation)) } },
                         )
                     }
                 }
@@ -1946,7 +2668,7 @@ private fun SidebarPanel(
                             SwipeToCloseTabItem(
                                 tab = tab,
                                 showLabels = true,
-                                labelAlpha = titleAlpha,
+                                labelAlpha = labelAlpha,
                                 menuOpen = menuTabId == tab.id,
                                 onMenuRequest = { menuTabId = tab.id },
                                 onMenuDismiss = { menuTabId = null },
@@ -1959,6 +2681,8 @@ private fun SidebarPanel(
                                 onMoveUp = null,
                                 onMoveDown = null,
                                 onToggleMute = { onIntent(SidebarIntent.ToggleMute(tab.id)) },
+                                onCloseAll = closeAllTabs,
+                                onSplitWithTab = if (tab.isSelected) null else { { orientation -> onIntent(SidebarIntent.SplitWithTab(tab.id, orientation = orientation)) } },
                                 isDragging = reorderState.draggingItemKey == INACTIVE_KEY_PREFIX + tab.id,
                             )
                             }
@@ -1985,6 +2709,15 @@ private fun SidebarPanel(
                 }
                 }
         }
+            // The split group's link mark: a small link icon centred between its gathered rows,
+            // accent while the split is displayed and neutral while it waits. Decorative (no
+            // semantics); the rows keep their TalkBack "Split view" state.
+            SplitGroupLinkIcon(
+                model = splitGroupModel,
+                rowBounds = splitRowBounds,
+                active = state.splitDisplayed,
+                modifier = Modifier.matchParentSize(),
+            )
             // The buttons row rides the list's bottom edge and slips down behind the sill as the
             // finger scrolls; the list (the window) and the address bar (the sill) never move.
             if (overlayRow) {
@@ -2053,6 +2786,90 @@ private fun SidebarPanel(
                                 }
                             }
                             .padding(vertical = 10.dp),
+                )
+            }
+            // Ticket 37: a subtle fixed pill inset on the Tab List's inner edge, in the lower half
+            // for thumb reach. It is always in one spot (not a moving scrollbar thumb), shown only
+            // while the list can scroll and scrubbing is enabled; the ancestor above owns its
+            // hold-to-arm touch target. The visual pill and its transparent touch target have no
+            // pointer input of their own (ticket 11), so horizontal swipes reach Swipe to close.
+            if (scrubHandleShown) {
+                val bottomInset = if (overlayRow) (rowHeightPx * buttonsShown).coerceIn(0f, listHeightPx) else 0f
+                val touch =
+                    scrubHandleTouchRect(
+                        viewportWidth = listWidthPx,
+                        viewportHeight = listHeightPx,
+                        bottomInset = bottomInset,
+                        dir = sidebarDir,
+                        touchWidth = scrubTouchWidthPx,
+                        touchHeight = scrubTouchHeightPx,
+                    )
+                Box(
+                    modifier =
+                        Modifier
+                            .offset { IntOffset(touch.left.roundToInt(), touch.top.roundToInt()) }
+                            .size(
+                                width = with(density) { (touch.right - touch.left).toDp() },
+                                height = with(density) { (touch.bottom - touch.top).toDp() },
+                            )
+                            .testTag(SidebarTestTag.TAB_SCRUB),
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .offset {
+                                IntOffset(
+                                    scrubHandlePillX(listWidthPx, scrubPillWidthPx, scrubPillInsetPx, sidebarDir).roundToInt(),
+                                    scrubHandlePillY(listHeightPx, bottomInset, scrubTouchHeightPx, scrubPillHeightPx).roundToInt(),
+                                )
+                            }
+                            .width(SCRUB_HANDLE_WIDTH_DP.dp)
+                            .height(SCRUB_HANDLE_HEIGHT_DP.dp)
+                            .onGloballyPositioned { coordinates ->
+                                val rect = coordinates.boundsInWindow()
+                                scrubTipAnchor =
+                                    TipAnchor(
+                                        left = rect.left.roundToInt(),
+                                        top = rect.top.roundToInt(),
+                                        right = rect.right.roundToInt(),
+                                        bottom = rect.bottom.roundToInt(),
+                                    )
+                            }
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outline,
+                                shape = RoundedCornerShape(percent = 50),
+                            ),
+                )
+            }
+            val scrubTab = scrubHoveredTabId?.let { id -> state.allTabs.firstOrNull { it.id == id } }
+            if (scrubTab != null && scrubBubbleVisible(scrubActive, scrubHoveredTabId)) {
+                ScrubBubble(
+                    tab = scrubTab,
+                    modifier =
+                        Modifier
+                            .offset {
+                                IntOffset(
+                                    scrubBubbleX(
+                                        viewportWidth = listWidthPx,
+                                        stripWidth = bubbleEdgePx,
+                                        bubbleWidth = bubbleWidthPx.toFloat(),
+                                        dir = sidebarDir,
+                                        gap = bubbleGapPx,
+                                    ).roundToInt(),
+                                    scrubBubbleTop(
+                                        fingerY = scrubFingerY,
+                                        bubbleHeight = bubbleHeightPx.toFloat(),
+                                        viewportHeight = listHeightPx,
+                                    ).roundToInt(),
+                                )
+                            }
+                            .onSizeChanged {
+                                bubbleWidthPx = it.width
+                                bubbleHeightPx = it.height
+                            },
                 )
             }
         }
@@ -2155,7 +2972,7 @@ private fun SidebarPanel(
 private fun SwipeToCloseTabItem(
     tab: SidebarTab,
     showLabels: Boolean,
-    labelAlpha: Float,
+    labelAlpha: () -> Float,
     onClick: () -> Unit,
     onClose: () -> Unit,
     onDuplicate: () -> Unit,
@@ -2168,6 +2985,8 @@ private fun SwipeToCloseTabItem(
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     onToggleMute: () -> Unit,
+    onCloseAll: (() -> Unit)?,
+    onSplitWithTab: ((SplitOrientation) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val row: @Composable (swiping: Boolean) -> Unit = { swiping ->
@@ -2187,6 +3006,8 @@ private fun SwipeToCloseTabItem(
             onMoveUp = onMoveUp,
             onMoveDown = onMoveDown,
             onToggleMute = onToggleMute,
+            onCloseAll = onCloseAll,
+            onSplitWithTab = onSplitWithTab,
             isSwiping = swiping,
         )
     }
@@ -2208,7 +3029,7 @@ private fun SwipeToCloseTabItem(
 private fun SidebarTabItem(
     tab: SidebarTab,
     showLabels: Boolean,
-    labelAlpha: Float,
+    labelAlpha: () -> Float,
     onClick: () -> Unit,
     onClose: () -> Unit,
     onDuplicate: () -> Unit,
@@ -2221,6 +3042,8 @@ private fun SidebarTabItem(
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     onToggleMute: () -> Unit,
+    onCloseAll: (() -> Unit)?,
+    onSplitWithTab: ((SplitOrientation) -> Unit)?,
     isSwiping: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -2233,23 +3056,31 @@ private fun SidebarTabItem(
         }
     val interactionSource = remember { MutableInteractionSource() }
     val duplicateLabel = stringResource(R.string.sideraven_duplicate_tab)
+    val splitLabel = stringResource(R.string.sideraven_split_view)
     val asleepLabel = stringResource(R.string.sideraven_asleep)
     val moveUpLabel = stringResource(R.string.sideraven_move_up)
     val moveDownLabel = stringResource(R.string.sideraven_move_down)
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     val closeLabel = stringResource(R.string.sideraven_close_tab)
+    val motion = LocalSidebarMotion.current
     val fill by
         animateColorAsState(
             targetValue = if (tab.isSelected || isSwiping) sidebarFill(SidebarFill.High) else Color.Transparent,
             animationSpec =
-                if (tab.isSelected) {
-                    snap()
-                } else {
-                    LocalSidebarMotion.current.fade(SideravenMotion.SELECTION_FADE_MS)
+                when {
+                    isSwiping -> motion.fade(SideravenMotion.SELECTION_FADE_MS)
+                    // Only split-group focus moves animate the highlight (ticket 14); ordinary
+                    // selection keeps the shipped instant-on / fade-out behaviour.
+                    tab.split -> motion.move<Color>(SideravenMotion.ITEM_PLACEMENT_MS, SideravenMotion.EaseOutStrong)
+                    tab.isSelected -> snap()
+                    else -> motion.fade(SideravenMotion.SELECTION_FADE_MS)
                 },
             label = "tabFill",
         )
+
+    val connectsAbove = tab.splitConnector == SplitConnector.Above || tab.splitConnector == SplitConnector.Both
+    val connectsBelow = tab.splitConnector == SplitConnector.Below || tab.splitConnector == SplitConnector.Both
 
     Box(
         modifier =
@@ -2266,7 +3097,13 @@ private fun SidebarTabItem(
                     shape = RoundedCornerShape(10.dp)
                     clip = false
                 }
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                // Joined edges sit closer to each other than ordinary rows do.
+                .padding(
+                    start = 8.dp,
+                    end = 8.dp,
+                    top = if (connectsAbove) 0.dp else 2.dp,
+                    bottom = if (connectsBelow) 0.dp else 2.dp,
+                )
                 .clip(MaterialTheme.shapes.small)
                 .background(if (isDragging) colors.surfaceContainerHigh else fill)
                 .hoverable(interactionSource)
@@ -2278,7 +3115,7 @@ private fun SidebarTabItem(
                 .semantics {
                     selected = tab.isSelected
                     contentDescription = tab.title
-                    listOfNotNull(audioState, asleepLabel.takeIf { tab.sleeping }).takeIf { it.isNotEmpty() }?.let { stateDescription = it.joinToString() }
+                    listOfNotNull(audioState, asleepLabel.takeIf { tab.sleeping }, splitLabel.takeIf { tab.split }).takeIf { it.isNotEmpty() }?.let { stateDescription = it.joinToString() }
                     customActions =
                         buildList {
                             add(CustomAccessibilityAction(closeLabel) { onClose(); true })
@@ -2307,6 +3144,8 @@ private fun SidebarTabItem(
                 onMenuDismiss()
                 onPin()
             },
+            onCloseAll = onCloseAll,
+            onSplitWithTab = onSplitWithTab,
         )
 
         if (tab.isSelected) {
@@ -2341,7 +3180,7 @@ private fun SidebarTabItem(
                     )
                 }
             }
-            if (showLabels) {
+                if (showLabels) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = tab.title,
@@ -2349,7 +3188,7 @@ private fun SidebarTabItem(
                     color = if (tab.isSelected) colors.onSurface else colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).graphicsLayer { alpha = labelAlpha },
+                    modifier = Modifier.weight(1f).graphicsLayer { alpha = labelAlpha() },
                 )
                 // Audio indicator: tap to mute/unmute.
                 if (tab.audio != TabAudio.None) {
@@ -2401,43 +3240,73 @@ private fun TabContextMenu(
     onDuplicate: () -> Unit,
     pinBlock: PinResult?,
     onPin: () -> Unit,
+    onCloseAll: (() -> Unit)?,
+    onSplitWithTab: ((SplitOrientation) -> Unit)?,
 ) {
-    DropdownMenu(
+    SideravenMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(SidebarTestTag.CONTEXT_MENU),
     ) {
         // Private browsing has no Essentials; at the Essentials Cap it's unavailable, with the reason shown.
-        if (pinBlock != PinResult.PrivateRefused) DropdownMenuItem(
-            text = {
-                Column {
-                    Text(stringResource(R.string.sideraven_pin_essential))
+        if (pinBlock != PinResult.PrivateRefused) {
+            SideravenMenuItem(
+                text = stringResource(R.string.sideraven_pin_essential),
+                onClick = onPin,
+                enabled = pinBlock == null,
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_pin_24) },
+                supportingText =
                     when (pinBlock) {
-                        PinResult.Full -> R.string.sideraven_essentials_full
-                        PinResult.PrivateRefused -> R.string.sideraven_essentials_private
+                        PinResult.Full -> stringResource(R.string.sideraven_essentials_full, ESSENTIALS_CAP)
                         else -> null
-                    }?.let { reason ->
-                        Text(
-                            text = stringResource(reason, ESSENTIALS_CAP),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            },
-            enabled = pinBlock == null,
-            onClick = onPin,
-            modifier = Modifier.testTag(SidebarTestTag.PIN_ITEM),
-        )
+                    },
+                testTag = SidebarTestTag.PIN_ITEM,
+            )
+        }
         // Entries that need more than the tab (e.g. the Spaces), provided by the panel.
         LocalTabMenuExtras.current(tabId, onDismiss)
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.sideraven_duplicate_tab)) },
+        SideravenMenuItem(
+            text = stringResource(R.string.sideraven_duplicate_tab),
             onClick = onDuplicate,
+            leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_copy_24) },
         )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.sideraven_close_tab)) },
+        onSplitWithTab?.let { split ->
+            SideravenMenuItem(
+                text = stringResource(R.string.sideraven_split_with_tab),
+                onClick = {
+                    onDismiss()
+                    split(SplitOrientation.Horizontal)
+                },
+                leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_ic_split_24) },
+                testTag = SidebarTestTag.SPLIT_WITH_TAB,
+            )
+            SideravenMenuItem(
+                text = stringResource(R.string.sideraven_split_below_with_tab),
+                onClick = {
+                    onDismiss()
+                    split(SplitOrientation.Vertical)
+                },
+                leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_ic_split_vertical_24) },
+                testTag = SidebarTestTag.SPLIT_BELOW_WITH_TAB,
+            )
+        }
+        SideravenMenuItem(
+            text = stringResource(R.string.sideraven_close_tab),
             onClick = onClose,
+            leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_cross_24) },
         )
+        onCloseAll?.let { closeAll ->
+            SideravenMenuDivider()
+            SideravenMenuItem(
+                text = stringResource(R.string.sideraven_close_all_tabs),
+                onClick = {
+                    onDismiss()
+                    closeAll()
+                },
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_tab_group_close_24) },
+                testTag = SidebarTestTag.CLOSE_ALL_TABS,
+            )
+        }
     }
 }
 
@@ -2493,19 +3362,17 @@ private fun PinToSpaceMenuItem(
     block: PinResult?,
     onPin: () -> Unit,
 ) {
-    DropdownMenuItem(
-        text = {
-            Column {
-                Text(stringResource(R.string.sideraven_pin_space))
-                when (block) {
-                    PinResult.PrivateRefused -> stringResource(R.string.sideraven_space_pin_private)
-                    else -> null
-                }?.let { reason -> Text(text = reason, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        enabled = block == null,
+    SideravenMenuItem(
+        text = stringResource(R.string.sideraven_pin_space),
         onClick = onPin,
-        modifier = Modifier.testTag(SidebarTestTag.PIN_SPACE_ITEM),
+        enabled = block == null,
+        leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_pin_24) },
+        supportingText =
+            when (block) {
+                PinResult.PrivateRefused -> stringResource(R.string.sideraven_space_pin_private)
+                else -> null
+            },
+        testTag = SidebarTestTag.PIN_SPACE_ITEM,
     )
 }
 
@@ -2516,25 +3383,26 @@ private fun MoveToSpaceMenuItems(
     onMove: (spaceId: String) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.sideraven_move_to_space)) },
-        trailingIcon = {
-            Icon(
-                painter = painterResource(if (open) iconsR.drawable.mozac_ic_chevron_up_24 else iconsR.drawable.mozac_ic_chevron_down_24),
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
-        },
-        onClick = { open = !open },
-        modifier = Modifier.testTag(SidebarTestTag.MOVE_TO_SPACE),
+    SideravenMenuExpandableItem(
+        label = stringResource(R.string.sideraven_move_to_space),
+        expanded = open,
+        onToggle = { open = !open },
+        icon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_folder_arrow_right_24) },
+        testTag = SidebarTestTag.MOVE_TO_SPACE,
     )
     if (open) {
         targets.forEach { space ->
-            DropdownMenuItem(
-                text = { Text(space.name) },
-                leadingIcon = { SpaceIcon(space.icon, size = 18.dp) },
+            SideravenMenuItem(
+                text = space.name,
                 onClick = { onMove(space.id) },
-                contentPadding = PaddingValues(start = 28.dp, end = 12.dp),
+                leadingIcon = {
+                    SpaceIcon(
+                        space.icon,
+                        size = SideravenMenuTokens.LeadingIconSize,
+                        tint = androidx.compose.material3.LocalContentColor.current,
+                    )
+                },
+                indent = SideravenMenuTokens.NestedIndent,
             )
         }
     }
@@ -2584,6 +3452,41 @@ private fun TabFavicon(tab: SidebarTab) {
         )
     } else {
         LocalFaviconLoader.current(tab.url, 20.dp)
+    }
+}
+
+/** How a press on the scrub pill ended before/at the hold threshold (ticket 37). */
+private enum class ScrubHoldPhase { Armed, Tap, Moved, Cancelled }
+
+/** Ticket 37's scrubbing bubble: the tab's favicon and page title beside the finger, hidden from TalkBack. */
+@Composable
+private fun ScrubBubble(
+    tab: SidebarTab,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier =
+            modifier
+                .widthIn(max = SCRUB_BUBBLE_MAX_WIDTH_DP.dp)
+                .clearAndSetSemantics { this[SemanticsProperties.TestTag] = SidebarTestTag.TAB_SCRUB_BUBBLE },
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
+        shadowElevation = 6.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TabFavicon(tab)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = scrubTabTitle(tab.title, tab.url),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

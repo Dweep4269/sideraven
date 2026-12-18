@@ -33,6 +33,7 @@ import pt.dweep.sideraven.SleepTimer
 import pt.dweep.sideraven.SidebarTier
 import pt.dweep.sideraven.SpacesShown
 import pt.dweep.sideraven.SidebarWidth
+import pt.dweep.sideraven.SideravenTips
 import pt.dweep.sideraven.TabListDirection
 import pt.dweep.sideraven.TabRows
 import kotlin.math.roundToInt
@@ -47,6 +48,7 @@ object SidebarPreferences {
     const val POPUP_KEYBOARD_KEY = "sideraven_popup_keyboard"
     const val POPUP_OUTSIDE_KEY = "sideraven_popup_outside"
     const val MODE_KEY = "sideraven_sidebar_mode"
+    const val SKIP_COLLAPSED_KEY = "sideraven_skip_collapsed_cycle"
     const val PLACE_KEY_PREFIX = "sideraven_place"
     const val PHONE_SIDEBAR_KEY = "sideraven_phone_sidebar"
     const val SWIPE_ZONE_KEY = "sideraven_sidebar_swipe_zone"
@@ -62,12 +64,13 @@ object SidebarPreferences {
     const val ESSENTIAL_TAP_KEY = "sideraven_essential_tap"
     const val PINNED_TAP_KEY = "sideraven_pinned_tap"
     const val HIDE_BUTTONS_KEY = "sideraven_hide_buttons"
+    const val TAB_SCRUBBING_KEY = "sideraven_tab_scrubbing"
     const val TAB_ROWS_KEY = "sideraven_tab_rows"
     const val HAPTICS_KEY = "sideraven_haptics"
+    const val TIPS_KEY = "sideraven_tips_replay"
     const val ANIMATIONS_KEY = "sideraven_animations"
     const val FRAME_KEY = "sideraven_rounded_frame"
     const val CORNER_RADIUS_KEY = "sideraven_corner_radius"
-    const val WALLPAPERS_KEY = "sideraven_transparent_bars"
     const val ACCENT_KEY = "sideraven_accent"
     const val ESSENTIALS_PER_ROW_KEY = "sideraven_essentials_per_row"
     const val SWIPE_TO_CLOSE_KEY = "sideraven_swipe_to_close"
@@ -78,6 +81,7 @@ object SidebarPreferences {
     const val SLEEP_TIMER_KEY = "sideraven_sleep_timer"
     const val SPACE_THEMES_KEY = "sideraven_space_themes"
     const val FULL_SCREEN_KEY = "sideraven_full_screen"
+    const val FRAME_IN_FULL_SCREEN_KEY = "sideraven_frame_in_full_screen"
 
     /** Fills the screen of one [category]. Called from Sideraven Settings' onResume. */
     fun install(
@@ -129,7 +133,20 @@ object SidebarPreferences {
                     phoneSwitch()
                     return
                 }
-                bindMode(context, group("sideraven_group_mode", R.string.sideraven_group_mode), tier, store)
+                val modeGroup = group("sideraven_group_mode", R.string.sideraven_group_mode)
+                bindMode(context, modeGroup, tier, store)
+                // Phone tiers have only Collapsed and Auto-Hide, so skipping Collapsed can't apply;
+                // the switch is shown only where it changes the cycle (the Tablet tier).
+                if (SidebarMode.canSkipCollapsed(tier)) {
+                    switchFor(
+                        context,
+                        modeGroup,
+                        SKIP_COLLAPSED_KEY,
+                        store.skipCollapsedInCycle,
+                        R.string.sideraven_settings_skip_collapsed,
+                        R.string.sideraven_settings_skip_collapsed_summary,
+                    )
+                }
                 val place = group("sideraven_group_place", R.string.sideraven_group_place)
                 bindSide(context, place, store)
                 bindWidth(context, place, store)
@@ -158,6 +175,7 @@ object SidebarPreferences {
                 // Choosing Bottom up moves new tabs to the bottom too: show it.
                 direction.onChosen = { position.show(store.newTabPosition.value) }
                 bindNewTab(context, list, store)
+                switchFor(context, list, TAB_SCRUBBING_KEY, store.tabScrubbing, R.string.sideraven_settings_tab_scrubbing, R.string.sideraven_settings_tab_scrubbing_summary)
                 switchFor(context, list, INACTIVE_KEY, store.showInactiveSection, R.string.sideraven_settings_inactive, R.string.sideraven_settings_inactive_summary)
                 val closing = group("sideraven_group_closing", R.string.sideraven_group_closing)
                 bindCloseButtons(context, closing, store)
@@ -196,34 +214,36 @@ object SidebarPreferences {
                         },
                     )
                 }
-                // Fenix's own wallpaper treatment (Secret Settings), surfaced here. Off keeps today's look.
-                fenixSettings(context)?.let { fenix ->
-                    switch(
-                        context,
-                        theme,
-                        WALLPAPERS_KEY,
-                        R.string.sideraven_settings_wallpapers,
-                        R.string.sideraven_settings_wallpapers_summary,
-                        null,
-                        fenix.enableUniversalEdgeToEdgeWallpapers,
-                    ) { on -> fenix.enableUniversalEdgeToEdgeWallpapers = on }
+                // Immersive mode is a tablet feature: notches and gesture navigation make it
+                // unusable on phones, so phones see a disabled row that says why.
+                val screen = group("sideraven_group_screen", R.string.sideraven_group_screen)
+                if (SidebarTier.isTabletDevice(context)) {
+                    bindFullScreen(context, screen, store)
+                    bindFrameInFullScreen(context, screen, store)
+                } else {
+                    bindFullScreenUnavailable(context, screen)
                 }
-                bindFullScreen(context, group("sideraven_group_screen", R.string.sideraven_group_screen), store)
                 val feel = group("sideraven_group_feel", R.string.sideraven_group_feel)
                 bindAnimations(context, feel, store)
                 switchFor(context, feel, HAPTICS_KEY, store.haptics, R.string.sideraven_settings_haptics, R.string.sideraven_settings_haptics_summary)
+                val replayTips =
+                    feel.findPreference<Preference>(TIPS_KEY)
+                        ?: Preference(context).apply {
+                            key = TIPS_KEY
+                            title = context.getString(R.string.sideraven_tips_replay)
+                            summary = context.getString(R.string.sideraven_tips_replay_summary)
+                            isIconSpaceReserved = false
+                            feel.addPreference(this)
+                        }
+                replayTips.setOnPreferenceClickListener {
+                    SideravenTips.resetSeen(context)
+                    true
+                }
             }
             // Their own screens: ZenSyncPreferences and BackupPreferences.
             SettingsCategory.ZenSync, SettingsCategory.Backup -> Unit
         }
     }
-
-    /**
-     * Fenix's own Settings, for the few Fenix preferences surfaced here. Null on a plain
-     * Application (unit tests), where Fenix's components don't exist.
-     */
-    private fun fenixSettings(context: Context): org.mozilla.fenix.utils.Settings? =
-        (context.applicationContext as? org.mozilla.fenix.FenixApplication)?.components?.settings
 
     /**
      * Finds or adds one headed group of a category screen. [about] explains it in a first line, only
@@ -479,7 +499,7 @@ object SidebarPreferences {
         store.spacesShown,
     )
 
-    /** "Tapping an Essential": reopen its pinned page (Zen's default), or resume its tab. */
+    /** "Tapping an Essential": resume its tab, resetting an unloaded one to the pinned page (Zen's default). */
     internal fun bindEssentialTap(
         context: Context,
         group: PreferenceGroup,
@@ -572,6 +592,35 @@ object SidebarPreferences {
             FullScreen.StatusBar -> R.string.sideraven_full_screen_status_summary
             FullScreen.Both -> R.string.sideraven_full_screen_both_summary
         }
+    }
+
+    /** Whether the Rounded corners frame stays while the system bars are hidden (on by default). */
+    internal fun bindFrameInFullScreen(
+        context: Context,
+        group: PreferenceGroup,
+        store: SidebarModeStore,
+    ) = switchFor(
+        context,
+        group,
+        FRAME_IN_FULL_SCREEN_KEY,
+        store.frameInFullScreen,
+        R.string.sideraven_settings_frame_in_fullscreen,
+        R.string.sideraven_settings_frame_in_fullscreen_summary,
+    )
+
+    /** Phones: the Full screen row, disabled, with why. */
+    private fun bindFullScreenUnavailable(
+        context: Context,
+        group: PreferenceGroup,
+    ) {
+        group.addPreference(
+            Preference(context).apply {
+                key = FULL_SCREEN_KEY
+                title = context.getString(R.string.sideraven_settings_full_screen)
+                summary = context.getString(R.string.sideraven_full_screen_tablets_only)
+                isEnabled = false
+            },
+        )
     }
 
     /** How many Essentials sit in a row. */

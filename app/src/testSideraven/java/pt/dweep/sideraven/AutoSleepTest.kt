@@ -48,6 +48,13 @@ class AutoSleepTest {
     }
 
     @Test
+    fun `GIVEN a split pair WHEN Auto-Sleep looks THEN neither pane tab sleeps`() {
+        val tabs = listOf(unusedFor(600, "a"), unusedFor(600, "b"), unusedFor(600, "old"))
+
+        assertEquals(listOf("old"), AutoSleep.due(tabs, selectedTabId = "a", sleeping = emptySet(), SleepTimer.Minutes30, now, exempt = setOf("a", "b")))
+    }
+
+    @Test
     fun `GIVEN the Sleep Timer is off THEN nothing sleeps`() {
         assertEquals(emptyList<String>(), AutoSleep.due(listOf(unusedFor(10_000, "ancient")), null, emptySet(), SleepTimer.Off, now))
     }

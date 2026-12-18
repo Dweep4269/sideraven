@@ -56,6 +56,7 @@ class FindInPageIntegration(
 
     override fun stop() {
         feature.stop()
+        pt.dweep.sideraven.SidebarGate.findBarOpen.value = false
         appStore.dispatch(FindInPageAction.FindInPageDismissed)
     }
 
@@ -68,6 +69,8 @@ class FindInPageIntegration(
         getEngineViewsLayoutParams().bottomMargin = 0
         toolbarsResetCallback.invoke()
         appStore.dispatch(FindInPageAction.FindInPageDismissed)
+        // SIDERAVEN-HOOK: the Compact Sidebar may come back, but stays closed until summoned.
+        pt.dweep.sideraven.SidebarGate.findBarOpen.value = false
         _isFeatureActive = false
     }
 
@@ -78,6 +81,9 @@ class FindInPageIntegration(
     }
 
     private fun onLaunch(view: View, feature: LifecycleAwareFeature) {
+        // SIDERAVEN-HOOK: a revealed Compact Sidebar would cover the find bar.
+        pt.dweep.sideraven.SidebarGate.revealed.value = false
+        pt.dweep.sideraven.SidebarGate.findBarOpen.value = true
         store.state.findCustomTabOrSelectedTab(sessionId)?.let { tab ->
             _isFeatureActive = true
             toolbarsHideCallback.invoke()

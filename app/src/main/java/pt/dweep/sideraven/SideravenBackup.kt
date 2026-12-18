@@ -7,6 +7,7 @@ package pt.dweep.sideraven
 import org.json.JSONArray
 import org.json.JSONObject
 import pt.dweep.sideraven.sync.ZenOrigin
+import pt.dweep.sideraven.ui.menu.SideravenMenuOrderStore
 
 /**
  * Backup (Sideraven Settings): Spaces (with their Pinned Tabs and Folders), Essentials and every
@@ -26,6 +27,7 @@ object SideravenBackup {
         spaces: SpacesData,
         essentials: List<Essential>,
         settings: SidebarModeStore,
+        menuOrder: SideravenMenuOrderStore? = null,
     ): String =
         JSONObject()
             .put("format", FORMAT)
@@ -34,6 +36,12 @@ object SideravenBackup {
             .put("spaces", JSONObject(SpacesCodec.encode(spaces.withExtras(::inline).withoutTabs())))
             .put("essentials", JSONArray(EssentialsCodec.encode(essentials.map { it.copy(extra = inline(it.extra)) })))
             .put("settings", settings.exportSettings())
+            .put(
+                "menuOrder",
+                JSONObject()
+                    .put("order", JSONArray(menuOrder?.load().orEmpty()))
+                    .put("sections", JSONArray(menuOrder?.loadSections().orEmpty())),
+            )
             .toString(2)
 
     /**
@@ -45,6 +53,7 @@ object SideravenBackup {
         spaces: Spaces,
         essentials: Essentials,
         settings: SidebarModeStore,
+        menuOrder: SideravenMenuOrderStore? = null,
     ): Result {
         val json = runCatching { JSONObject(text) }.getOrNull()?.takeIf { it.optString("format") == FORMAT } ?: return Result.NotABackup
         if (json.optInt("version", 0) > VERSION) return Result.TooNew
@@ -53,11 +62,46 @@ object SideravenBackup {
         // The decoder gives up on the whole list at the first bad entry: a shorter list means a damaged file.
         val savedEssentials = EssentialsCodec.decode(essentialsJson.toString()).first.takeIf { it.size == essentialsJson.length() } ?: return Result.NotABackup
         val savedSettings = json.optJSONObject("settings") ?: return Result.NotABackup
+        val menuOrderJson = if (json.has("menuOrder")) json.optJSONObject("menuOrder") ?: return Result.NotABackup else null
+        val savedMenuOrder =
+            if (menuOrderJson != null) {
+                stringArrayField(menuOrderJson, "order") ?: return Result.NotABackup
+            } else {
+                emptyList()
+            }
+        val savedMenuSections =
+            if (menuOrderJson != null) {
+                stringArrayField(menuOrderJson, "sections") ?: return Result.NotABackup
+            } else {
+                emptyList()
+            }
 
         spaces.applyRemote { live -> savedSpaces.withExtras(::slim).keepingTabsOf(live) }
         essentials.applyRemote(savedEssentials.map { it.copy(extra = slim(it.extra)) })
         settings.importSettings(savedSettings)
+        menuOrder?.let { store ->
+            if (savedMenuOrder.isEmpty() && savedMenuSections.isEmpty()) {
+                store.reset()
+            } else {
+                store.save(savedMenuOrder, savedMenuSections)
+            }
+        }
         return Result.Restored
+    }
+
+    private fun stringArrayField(
+        json: JSONObject,
+        key: String,
+    ): List<String>? {
+        if (!json.has(key)) return emptyList()
+        val array = json.optJSONArray(key) ?: return null
+        val result = ArrayList<String>(array.length())
+        repeat(array.length()) { index ->
+            val value = array.opt(index) as? String ?: return null
+            if (value.isBlank()) return null
+            result += value
+        }
+        return result
     }
 
     private fun SpacesData.withoutTabs() = copy(assignments = emptyMap(), spaces = spaces.map { it.copy(lastSelectedTabId = null) })

@@ -30,12 +30,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.res.painterResource
 import mozilla.components.ui.icons.R as iconsR
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,7 +67,6 @@ import pt.dweep.sideraven.SidebarPinnedRow
 import pt.dweep.sideraven.SidebarFolder
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -87,6 +85,11 @@ import androidx.compose.ui.unit.dp
 import org.mozilla.fenix.R
 import pt.dweep.sideraven.SidebarIntent
 import pt.dweep.sideraven.SidebarPinnedTab
+import pt.dweep.sideraven.ui.menu.SideravenMenu
+import pt.dweep.sideraven.ui.menu.SideravenMenuExpandableItem
+import pt.dweep.sideraven.ui.menu.SideravenMenuIcon
+import pt.dweep.sideraven.ui.menu.SideravenMenuItem
+import pt.dweep.sideraven.ui.menu.SideravenMenuTokens
 
 /** Ghost pins are dimmed, like Ghost Essentials. */
 private const val PIN_GHOST_ALPHA = 0.45f
@@ -112,6 +115,9 @@ internal fun PinnedTabsBlock(
     keepWhenEmpty: Boolean = false,
     // Whether tapping reopens the pinned page (TalkBack names the tap after it).
     reopenOnTap: Boolean = false,
+    // The page on screen, for "Replace with current URL".
+    currentUrl: String? = null,
+    currentTitle: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val rowBounds = remember { mutableStateMapOf<String, Rect>() }
@@ -153,7 +159,7 @@ internal fun PinnedTabsBlock(
         if (rows.isEmpty()) {
             pinned.forEach { pin ->
                 key(pin.id) {
-                    PinnedTabRow(pin, showLabels, onIntent, folders = folders, onDropped = onPinDropped, onBounds = { rowBounds[pin.id] = it }, neighbours = pinned.neighboursOf(pin), reopenOnTap = reopenOnTap)
+                    PinnedTabRow(pin, showLabels, onIntent, folders = folders, onDropped = onPinDropped, onBounds = { rowBounds[pin.id] = it }, neighbours = pinned.neighboursOf(pin), reopenOnTap = reopenOnTap, currentUrl = currentUrl, currentTitle = currentTitle)
                 }
             }
         } else {
@@ -191,6 +197,8 @@ internal fun PinnedTabsBlock(
                             onBounds = { rowBounds[row.pin.id] = it },
                             neighbours = pinned.neighboursOf(row.pin),
                             reopenOnTap = reopenOnTap,
+                            currentUrl = currentUrl,
+                            currentTitle = currentTitle,
                         )
                 }
                 }
@@ -220,6 +228,9 @@ private fun PinnedTabRow(
     neighbours: Pair<String?, String?> = null to null,
     // Whether tapping reopens the pinned page (TalkBack names the tap after it).
     reopenOnTap: Boolean = false,
+    // The page on screen, for "Replace with current URL".
+    currentUrl: String? = null,
+    currentTitle: String? = null,
 ) {
     val drag = LocalSidebarDrag.current
     val colors = MaterialTheme.colorScheme
@@ -244,6 +255,8 @@ private fun PinnedTabRow(
     val unloadLabel = stringResource(R.string.sideraven_unload)
     val renameLabel = stringResource(R.string.sideraven_rename)
     var renaming by remember { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
+    var editingUrl by remember { mutableStateOf(false) }
     Box(
         modifier =
             Modifier
@@ -395,45 +408,50 @@ private fun PinnedTabRow(
                 }
             }
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        SideravenMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             if (!pin.isGhost) {
-                DropdownMenuItem(
-                    text = { Text(resetLabel) },
+                SideravenMenuItem(
+                    text = resetLabel,
                     onClick = {
                         menuOpen = false
                         onIntent(SidebarIntent.ResetPinnedTab(pin.id))
                     },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_arrow_counter_clockwise_24) },
                 )
                 if (!pin.isSelected && !pin.sleeping) {
-                    DropdownMenuItem(
-                        text = { Text(unloadLabel) },
+                    SideravenMenuItem(
+                        text = unloadLabel,
                         onClick = {
                             menuOpen = false
                             onIntent(SidebarIntent.UnloadPinnedTab(pin.id))
                         },
+                        leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_zen_moon) },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sideraven_unload_others)) },
+                SideravenMenuItem(
+                    text = stringResource(R.string.sideraven_unload_others),
                     onClick = {
                         menuOpen = false
                         onIntent(SidebarIntent.UnloadOthers(UnloadOthersFrom.Pinned(pin.id)))
                     },
+                    leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_zen_moon) },
                 )
-                DropdownMenuItem(
-                    text = { Text(closeLabel) },
+                SideravenMenuItem(
+                    text = closeLabel,
                     onClick = {
                         menuOpen = false
                         onIntent(SidebarIntent.ClosePinnedTab(pin.id))
                     },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_cross_24) },
                 )
             }
-            DropdownMenuItem(
-                text = { Text(renameLabel) },
+            SideravenMenuItem(
+                text = renameLabel,
                 onClick = {
                     menuOpen = false
                     renaming = true
                 },
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_edit_24) },
             )
             if (folders.isNotEmpty()) {
                 MoveToFolderMenuItems(folders = folders, inFolder = depth > 0) { folderId ->
@@ -441,12 +459,43 @@ private fun PinnedTabRow(
                     onIntent(SidebarIntent.MoveIntoFolder(pin.id, folderId))
                 }
             }
-            DropdownMenuItem(
-                text = { Text(unpinLabel) },
+            // The address actions expand in place, so the menu stays short.
+            SideravenMenuExpandableItem(
+                label = stringResource(R.string.sideraven_more),
+                expanded = moreOpen,
+                onToggle = { moreOpen = !moreOpen },
+                icon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_ellipsis_horizontal_24) },
+            )
+            if (moreOpen) {
+                SideravenMenuItem(
+                    text = stringResource(R.string.sideraven_replace_with_current_url),
+                    enabled = !currentUrl.isNullOrBlank() && currentUrl != pin.url,
+                    onClick = {
+                        moreOpen = false
+                        menuOpen = false
+                        currentUrl?.let { onIntent(SidebarIntent.SetPinnedUrl(pin.id, it, currentTitle)) }
+                    },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_link_24) },
+                    indent = SideravenMenuTokens.NestedIndent,
+                )
+                SideravenMenuItem(
+                    text = stringResource(R.string.sideraven_edit_url),
+                    onClick = {
+                        moreOpen = false
+                        menuOpen = false
+                        editingUrl = true
+                    },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_edit_24) },
+                    indent = SideravenMenuTokens.NestedIndent,
+                )
+            }
+            SideravenMenuItem(
+                text = unpinLabel,
                 onClick = {
                     menuOpen = false
                     onIntent(SidebarIntent.UnpinPinnedTab(pin.id))
                 },
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_pin_slash_24) },
             )
         }
         if (renaming) {
@@ -456,6 +505,16 @@ private fun PinnedTabRow(
                 onRename = { name ->
                     renaming = false
                     onIntent(SidebarIntent.RenamePinnedTab(pin.id, name))
+                },
+            )
+        }
+        if (editingUrl) {
+            UrlDialog(
+                currentUrl = pin.url,
+                onDismiss = { editingUrl = false },
+                onSave = { url ->
+                    editingUrl = false
+                    onIntent(SidebarIntent.SetPinnedUrl(pin.id, url, null))
                 },
             )
         }
@@ -473,25 +532,34 @@ private fun MoveToFolderMenuItems(
     onMove: (folderId: String?) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.sideraven_move_to_folder)) },
-        onClick = { open = !open },
-        modifier = Modifier.testTag(SidebarTestTag.MOVE_TO_FOLDER),
+    SideravenMenuExpandableItem(
+        label = stringResource(R.string.sideraven_move_to_folder),
+        expanded = open,
+        onToggle = { open = !open },
+        icon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_folder_24) },
+        testTag = SidebarTestTag.MOVE_TO_FOLDER,
     )
     if (open) {
         if (inFolder) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.sideraven_out_of_folder)) },
+            SideravenMenuItem(
+                text = stringResource(R.string.sideraven_out_of_folder),
                 onClick = { onMove(null) },
-                contentPadding = PaddingValues(start = 28.dp, end = 12.dp),
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_folder_24) },
+                indent = SideravenMenuTokens.NestedIndent,
             )
         }
         folders.forEach { folder ->
-            DropdownMenuItem(
-                text = { Text(folder.name) },
-                leadingIcon = { SpaceIcon(folder.icon, size = 16.dp) },
+            SideravenMenuItem(
+                text = folder.name,
                 onClick = { onMove(folder.id) },
-                contentPadding = PaddingValues(start = 28.dp + FolderIndent * folder.depth, end = 12.dp),
+                leadingIcon = {
+                    SpaceIcon(
+                        folder.icon,
+                        size = SideravenMenuTokens.LeadingIconSize,
+                        tint = LocalContentColor.current,
+                    )
+                },
+                indent = SideravenMenuTokens.NestedIndent * (folder.depth + 1),
             )
         }
     }
@@ -617,37 +685,65 @@ private fun FolderRow(
                 )
             }
         }
-        DropdownMenu(
+        SideravenMenu(
             expanded = popupOpen,
             onDismissRequest = { popupOpen = false },
             modifier = Modifier.testTag(SidebarTestTag.FOLDER_POPUP),
         ) {
             contents.forEach { pin ->
-                DropdownMenuItem(
-                    text = { Text(pin.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = {
-                        Box(Modifier.size(18.dp).alpha(if (pin.isGhost) PIN_GHOST_ALPHA else 1f)) { LocalFaviconLoader.current(pin.url, 18.dp) }
-                    },
+                SideravenMenuItem(
+                    text = pin.title,
                     onClick = {
                         popupOpen = false
                         onIntent(SidebarIntent.SelectPinnedTab(pin.id))
                     },
+                    leadingIcon = {
+                        Box(
+                            Modifier
+                                .size(SideravenMenuTokens.LeadingIconSize)
+                                .alpha(if (pin.isGhost) PIN_GHOST_ALPHA else 1f),
+                        ) {
+                            LocalFaviconLoader.current(pin.url, SideravenMenuTokens.LeadingIconSize)
+                        }
+                    },
                 )
             }
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(text = { Text(editLabel) }, onClick = { menuOpen = false; editing = true })
+        SideravenMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            SideravenMenuItem(
+                text = editLabel,
+                onClick = {
+                    menuOpen = false
+                    editing = true
+                },
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_edit_24) },
+            )
             if (!isFirst) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sideraven_move_up)) },
-                    onClick = { menuOpen = false; onIntent(SidebarIntent.MoveFolder(folder.id, -1)) },
+                SideravenMenuItem(
+                    text = stringResource(R.string.sideraven_move_up),
+                    onClick = {
+                        menuOpen = false
+                        onIntent(SidebarIntent.MoveFolder(folder.id, -1))
+                    },
+                    leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_arrow_up_24) },
                 )
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.sideraven_move_down)) },
-                onClick = { menuOpen = false; onIntent(SidebarIntent.MoveFolder(folder.id, 1)) },
+            SideravenMenuItem(
+                text = stringResource(R.string.sideraven_move_down),
+                onClick = {
+                    menuOpen = false
+                    onIntent(SidebarIntent.MoveFolder(folder.id, 1))
+                },
+                leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_arrow_down_24) },
             )
-            DropdownMenuItem(text = { Text(deleteLabel) }, onClick = { menuOpen = false; deleting = true })
+            SideravenMenuItem(
+                text = deleteLabel,
+                onClick = {
+                    menuOpen = false
+                    deleting = true
+                },
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_delete_24) },
+            )
         }
     }
     if (editing) {

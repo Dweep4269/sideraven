@@ -52,6 +52,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -85,6 +87,8 @@ internal fun AddressBar(
 ) {
     val colors = MaterialTheme.colorScheme
     val look = LocalSidebarLook.current
+    val anchorView = LocalView.current
+    val anchorWindow = anchorView.rootView
     val swipes =
         AddressSwipes(
             newTab = look.addressSwipeNewTab,
@@ -133,8 +137,15 @@ internal fun AddressBar(
             Row(modifier = Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 AddressPill(address, onIntent, Modifier.weight(1f))
                 // Fenix's own menu: in the Sidebar layout its toolbar (and its ⋮) is hidden.
-                BarButton(iconsR.drawable.mozac_ic_ellipsis_vertical_24, stringResource(R.string.sideraven_address_menu), true, SidebarTestTag.ADDRESS_MENU) {
-                    onIntent(SidebarIntent.OpenMenu)
+                Box(Modifier.onGloballyPositioned { coordinates ->
+                    pt.dweep.sideraven.ui.menu.SideravenMenuAnchors.setSidebarAddressMenuBounds(
+                        anchorWindow,
+                        pt.dweep.sideraven.ui.menu.sideravenScreenBounds(coordinates, anchorView),
+                    )
+                }) {
+                    BarButton(iconsR.drawable.mozac_ic_ellipsis_vertical_24, stringResource(R.string.sideraven_address_menu), true, SidebarTestTag.ADDRESS_MENU) {
+                        onIntent(SidebarIntent.OpenMenu)
+                    }
                 }
             }
             // The home page has nowhere to go back or forward to.

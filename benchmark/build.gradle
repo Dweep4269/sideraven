@@ -15,6 +15,11 @@ android {
         minSdk config.minSdkVersion
         targetSdk config.targetSdkVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // SIDERAVEN-HOOK: the benchmark target defaults to the dev package, never the release
+        // app (tickets 38, 09); no command without an explicit sideravenPackage can hit the
+        // daily driver. Any other package must be passed explicitly.
+        testInstrumentationRunnerArguments["sideravenPackage"] = "app.sideraven.browser.debug"
+        // SIDERAVEN-HOOK-END
     }
 
     buildTypes {
@@ -28,6 +33,12 @@ android {
         }
         // SIDERAVEN-HOOK: Sideraven's benchmarks and baseline profile run against forkRelease (spec 0009)
         forkRelease {
+            debuggable = true
+            signingConfig = signingConfigs.debug
+            matchingFallbacks = ["release"]
+        }
+        // ...or against the minified .debug dev package (tickets 38, 09), never the release app.
+        forkDebugMinified {
             debuggable = true
             signingConfig = signingConfigs.debug
             matchingFallbacks = ["release"]
@@ -63,7 +74,7 @@ dependencies {
 
 androidComponents {
     beforeVariants(selector().all()) {
-        // SIDERAVEN-HOOK: also Sideraven's forkRelease benchmarks (spec 0009)
-        enable = (buildType == "benchmark" || buildType == "forkRelease")
+        // SIDERAVEN-HOOK: also Sideraven's forkRelease and forkDebugMinified benchmarks (spec 0009, ticket 38)
+        enable = (buildType == "benchmark" || buildType == "forkRelease" || buildType == "forkDebugMinified")
     }
 }

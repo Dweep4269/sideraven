@@ -15,6 +15,7 @@ import mozilla.components.browser.state.action.EngineAction
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.Toast
@@ -39,6 +40,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
@@ -61,13 +66,15 @@ import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.maxActiveTime
 import org.mozilla.fenix.ext.openToBrowser
-import org.mozilla.fenix.ext.tabClosedUndoMessage
-import org.mozilla.fenix.utils.allowUndo
 import pt.dweep.sideraven.theme.SideravenTheme
 import org.mozilla.fenix.compose.Favicon
 import pt.dweep.sideraven.ui.LocalFaviconLoader
 import pt.dweep.sideraven.ui.LocalMediaPosition
 import pt.dweep.sideraven.ui.SidebarContent
+import pt.dweep.sideraven.ui.SideravenCoachMarkOverlay
+import pt.dweep.sideraven.ui.SideravenNoticeHost
+import pt.dweep.sideraven.ui.SideravenUndoHost
+import pt.dweep.sideraven.ui.TipOverlayView
 
 /**
  * Places the Sidebar to the left of Fenix's content. Called once from [HomeActivity] right
@@ -92,7 +99,12 @@ internal data class SidebarInputs(
     val tier: SidebarTier,
     val screen: SidebarScreen,
     val chosenMode: SidebarMode? = null,
+    val skipCollapsedInCycle: Boolean = false,
     val isRevealed: Boolean = false,
+    /** Fenix is in video fullscreen: the Sidebar and its frame step aside. */
+    val fullScreen: Boolean = false,
+    /** Fenix's find bar is open: a Compact Sidebar steps aside. */
+    val findBarOpen: Boolean = false,
     val swipeZoneEnabled: Boolean = true,
     val essentials: List<Essential> = emptyList(),
     val essentialLinks: Map<String, String> = emptyMap(),
@@ -111,6 +123,7 @@ internal data class SidebarInputs(
     val sidebarSide: SidebarSide = SidebarSide.Left,
     val sleepingTabIds: Set<String> = emptySet(),
     val mutedTabIds: Set<String> = emptySet(),
+    val splitPaneIds: List<String> = emptyList(),
     val foldedSpaces: String = "",
     val pinnedLinks: Map<String, String> = emptyMap(),
     val pinnedIcons: Map<String, Bitmap> = emptyMap(),
@@ -122,7 +135,7 @@ internal data class SidebarInputs(
     val syncProblem: Boolean = false,
     val zenSyncOn: Boolean = false,
     val desktopSendingOn: Boolean = false,
-    val essentialTap: PinTapAction = PinTapAction.Reopen,
+    val essentialTap: PinTapAction = PinTapAction.Resume,
     val pinnedTap: PinTapAction = PinTapAction.Resume,
 )
 
@@ -139,7 +152,10 @@ internal fun rememberSidebarUiState(
                 tier = tier,
                 screen = screen,
                 chosenMode = chosenMode,
+                skipCollapsedInCycle = skipCollapsedInCycle,
                 isRevealed = isRevealed,
+                fullScreen = fullScreen,
+                findBarOpen = findBarOpen,
                 swipeZoneEnabled = swipeZoneEnabled,
                 essentials = essentials,
                 essentialLinks = essentialLinks,
@@ -158,6 +174,7 @@ internal fun rememberSidebarUiState(
                 sidebarSide = sidebarSide,
                 sleepingTabIds = sleepingTabIds,
                 mutedTabIds = mutedTabIds,
+                splitPaneIds = splitPaneIds,
                 foldedSpaces = foldedSpaces,
                 pinnedLinks = pinnedLinks,
                 pinnedIcons = pinnedIcons,
@@ -193,6 +210,10 @@ object SidebarHost {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val maskParams =
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        val promptParams =
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.BOTTOM
+            }
         val density = activity.resources.displayMetrics.density
         val gutterPx = (FRAME_GUTTER_DP * density).toInt()
         val cornerMask = CornerMaskView(activity).apply { layoutParams = maskParams }
@@ -200,9 +221,13 @@ object SidebarHost {
         var framed = false
         var side = SidebarSide.Left
         var cornerRadiusDp = PreferencesSidebarModeStore.get(activity).frameCornerRadius.value
+        val undoController = TabCloseUndoController()
+        val noticeController = SideravenNoticeController()
 
         fun applyFrame() {
             val insets = frameInsets(dockedWidthPx, gutterPx, framed, side)
+            promptParams.marginStart = insets.start
+            promptParams.marginEnd = insets.end
             if (contentParams.marginStart != insets.start || contentParams.topMargin != insets.top ||
                 contentParams.marginEnd != insets.end || contentParams.bottomMargin != insets.bottom
             ) {
@@ -219,12 +244,25 @@ object SidebarHost {
             SidebarGate.frameLook.value = FrameLook(framed, cornerMask.frameColor, cornerMask.radius)
         }
 
-        val sidebar =
+        var overlayActive = false
+        var dragCapture = false
+        lateinit var sidebar: ComposeView
+        fun applySidebarWidth() {
+            val params = sidebar.layoutParams ?: return
+            val full = overlayActive || dragCapture
+            val width = if (full) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
+            if (params.width != width) {
+                params.width = width
+                sidebar.layoutParams = params
+            }
+        }
+        sidebar =
             ComposeView(activity).apply {
                 setContent {
                     SidebarRoot(
                         activity = activity,
-                        snackbarParent = contentContainer,
+                        undoController = undoController,
+                        noticeController = noticeController,
                         onDockedWidthChanged = { widthPx ->
                             dockedWidthPx = widthPx
                             applyFrame()
@@ -238,12 +276,13 @@ object SidebarHost {
                         },
                         // The revealed Auto-Hide Sidebar and its Scrim cover the whole content.
                         onOverlayActiveChanged = { active ->
-                            val params = layoutParams
-                            val width = if (active) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
-                            if (params != null && params.width != width) {
-                                params.width = width
-                                layoutParams = params
-                            }
+                            overlayActive = active
+                            applySidebarWidth()
+                        },
+                        // A tab drag keeps the pointer across the content while it runs.
+                        onDragCaptureChanged = { active ->
+                            dragCapture = active
+                            applySidebarWidth()
                         },
                     )
                 }
@@ -253,6 +292,97 @@ object SidebarHost {
         frame.addView(cornerMask)
         val sidebarParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
         frame.addView(sidebar, sidebarParams)
+        // The shared undo prompt overlays the content area at the bottom, above any bottom toolbar
+        // and system navigation bar (ticket 12). It has no pointer target when no prompt is shown.
+        val promptOverlay =
+            ComposeView(activity).apply {
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setContent {
+                    val privateMode by activity.components.appStore.observeAsComposableState { it.mode.isPrivate }
+                    SideravenTheme(isPrivate = privateMode) {
+                        androidx.compose.foundation.layout.Column {
+                            SideravenNoticeHost(controller = noticeController)
+                            SideravenUndoHost(controller = undoController)
+                        }
+                    }
+                }
+            }
+        promptParams.marginStart = contentParams.marginStart
+        promptParams.marginEnd = contentParams.marginEnd
+        promptParams.bottomMargin = contentParams.bottomMargin
+        frame.addView(promptOverlay, promptParams)
+        // First-use anchored coach marks (ticket 35): one shared bubble in a full-window overlay
+        // that only receives touches inside the bubble; the rest falls through to the Sidebar/page.
+        val tipController =
+            SideravenTipsController(
+                store = PrefsTipSeenStore(activity.applicationContext),
+                scope = activity.lifecycleScope,
+                clock = { android.os.SystemClock.elapsedRealtime() },
+                onboardingBlocked = {
+                    activity.supportFragmentManager.findFragmentByTag(SideravenTour.TAG) != null ||
+                        activity.supportFragmentManager.findFragmentByTag(SideravenWhatsNew.TAG) != null
+                },
+            )
+        SideravenTips.attach(tipController)
+        frame.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    SideravenTips.detach(tipController)
+                }
+            },
+        )
+        val tipOverlay = TipOverlayView(activity)
+        tipOverlay.setContent {
+            val privateMode by activity.components.appStore.observeAsComposableState { it.mode.isPrivate }
+            SideravenTheme(isPrivate = privateMode) {
+                val activeTip by tipController.active.collectAsState()
+                val mainTip = activeTip?.takeIf { it.surface == TipSurface.Main }
+                SideravenCoachMarkOverlay(
+                    request = mainTip,
+                    message = mainTip?.let { stringResource(it.tip.messageRes) } ?: "",
+                    onDismiss = { tipController.dismiss() },
+                    onBubbleBounds = { rect ->
+                        tipOverlay.setBubbleBounds(rect?.let { RectF(it.left, it.top, it.right, it.bottom) })
+                    },
+                )
+            }
+        }
+        frame.addView(tipOverlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        fun updatePromptBottomMargin() {
+            val insets = ViewCompat.getRootWindowInsets(frame)
+            val navBottom = insets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+            val frameLoc = IntArray(2)
+            frame.getLocationInWindow(frameLoc)
+            val frameTop = frameLoc[1]
+            val frameBottom = frameTop + frame.height
+            var barTop = Int.MAX_VALUE
+            intArrayOf(R.id.toolbar, R.id.composable_toolbar, R.id.navigation_bar).forEach { id ->
+                val bar = activity.findViewById<View>(id) ?: return@forEach
+                if (!bar.isShown || bar.height <= 0) return@forEach
+                val loc = IntArray(2)
+                bar.getLocationInWindow(loc)
+                val top = loc[1]
+                // Only bottom-anchored visible bars move the prompt up; a top toolbar stays above it.
+                if (top >= frameTop + frame.height / 2 && top < frameBottom) barTop = minOf(barTop, top)
+            }
+            val desired =
+                if (barTop != Int.MAX_VALUE) {
+                    (frameBottom - barTop).coerceAtLeast(contentParams.bottomMargin)
+                } else {
+                    contentParams.bottomMargin + navBottom
+                }
+            if (promptParams.bottomMargin != desired) {
+                promptParams.bottomMargin = desired
+                promptOverlay.layoutParams = promptParams
+            }
+        }
+        frame.viewTreeObserver.addOnPreDrawListener {
+            if (undoController.isShowing() || noticeController.isShowing()) updatePromptBottomMargin()
+            true
+        }
+        frame.post { updatePromptBottomMargin() }
         parent.addView(frame, index)
         // The Sidebar's side (Sideraven Settings): it docks there, and the content's frame leaves room.
         activity.lifecycleScope.launch {
@@ -271,13 +401,31 @@ object SidebarHost {
 @Composable
 private fun SidebarRoot(
     activity: HomeActivity,
-    snackbarParent: View,
+    undoController: TabCloseUndoController,
+    noticeController: SideravenNoticeController,
     onDockedWidthChanged: (widthPx: Int) -> Unit,
     onOverlayActiveChanged: (Boolean) -> Unit,
+    onDragCaptureChanged: (Boolean) -> Unit,
     onFrameChanged: (active: Boolean, top: Int, bottom: Int, radiusDp: Float) -> Unit,
 ) {
     val components = activity.components
     val modeStore = remember(activity) { PreferencesSidebarModeStore.get(activity) }
+    val undoPresenter =
+        remember(undoController) {
+            TabCloseUndoPresenter(undoController) { group ->
+                // The tab restore itself is asynchronous (UndoMiddleware); restore the split
+                // snapshot only once its pane tabs are back in the store.
+                activity.lifecycleScope.launch { SplitView.restoreGroupWhenReady(group, components.core.store) }
+            }
+        }
+    DisposableEffect(undoPresenter) {
+        TabCloseUndo.presenter = undoPresenter
+        onDispose { if (TabCloseUndo.presenter === undoPresenter) TabCloseUndo.presenter = null }
+    }
+    DisposableEffect(noticeController) {
+        SideravenNotice.presenter = noticeController
+        onDispose { if (SideravenNotice.presenter === noticeController) SideravenNotice.presenter = null }
+    }
     val phoneSidebar by modeStore.phoneSidebar.collectAsState()
     val tier = SidebarTier.from(LocalConfiguration.current, phoneSidebar)
     val screen by rememberCurrentScreen(activity)
@@ -289,7 +437,13 @@ private fun SidebarRoot(
     val browserState by components.core.store.observeAsComposableState { it.sidebarView() }
     val selectedPage by components.core.store.observeAsComposableState { it.selectedPageView() }
     val chosenMode by modeStore.chosenMode.collectAsState()
+    val skipCollapsedInCycle by modeStore.skipCollapsedInCycle.collectAsState()
     val revealed by SidebarGate.revealed.collectAsState()
+    val findBarOpen by SidebarGate.findBarOpen.collectAsState()
+    val fullScreen by SidebarGate.fullScreen.collectAsState()
+    remember(activity) { SplitView.attach(PreferencesSplitGroupStore.get(activity)) }
+    val splitGroup by SplitView.group.collectAsState()
+    val splitPaneIds = splitGroup?.paneIds.orEmpty()
     val swipeZoneEnabled by modeStore.swipeZone(tier).collectAsState()
     val sidebarWidthChoice by modeStore.sidebarWidth.collectAsState()
     val sidebarSideChoice by modeStore.sidebarSide.collectAsState()
@@ -316,7 +470,17 @@ private fun SidebarRoot(
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
     val addressBarLayout by modeStore.addressBarLayout.collectAsState()
-    val essentials = remember(activity) { Essentials(PreferencesEssentialsRepository.get(activity), Essentials.processLinks) }
+    val essentials = remember(activity) {
+        // The startup preload has this already; tests and other entry points may not.
+        if (Essentials.processLinks.value.isEmpty()) {
+            Essentials.processLinks.value = EssentialLinksStore.get(activity)
+        }
+        Essentials(PreferencesEssentialsRepository.get(activity), Essentials.processLinks)
+    }
+    // Persist the links so a restart reattaches an Essential to its tab, a subpage included.
+    LaunchedEffect(essentials) {
+        essentials.linkedTabs.collect { EssentialLinksStore.save(activity, it) }
+    }
     val essentialList by essentials.essentials.collectAsState()
     val essentialLinks by essentials.linkedTabs.collectAsState()
     val essentialIcons = rememberItemIcons(activity, essentialList.map { it.url })
@@ -378,6 +542,7 @@ private fun SidebarRoot(
     val essentialsPerRow by modeStore.essentialsPerRow.collectAsState()
     val newTabPosition by modeStore.newTabPosition.collectAsState()
     val hideButtonsOnScroll by modeStore.hideButtonsOnScroll.collectAsState()
+    val tabScrubbing by modeStore.tabScrubbing.collectAsState()
     val essentialTap by modeStore.essentialTap.collectAsState()
     val pinnedTap by modeStore.pinnedTap.collectAsState()
     val haptics by modeStore.haptics.collectAsState()
@@ -386,6 +551,8 @@ private fun SidebarRoot(
     val foldedSpaces by modeStore.foldedSpaces.collectAsState()
     val animations by modeStore.animations.collectAsState()
     val roundedFrame by modeStore.roundedFrame.collectAsState()
+    val fullScreenSetting by modeStore.fullScreen.collectAsState()
+    val frameInFullScreen by modeStore.frameInFullScreen.collectAsState()
     val frameCornerRadius by modeStore.frameCornerRadius.collectAsState()
     val pinnedIcons = rememberItemIcons(activity, spacesData?.pinned.orEmpty().map { it.url })
     // An open Essential or Pinned Tab's real icon is remembered for when its tab is closed or asleep.
@@ -433,7 +600,10 @@ private fun SidebarRoot(
                 tier = tier,
                 screen = screen,
                 chosenMode = chosenMode,
+                skipCollapsedInCycle = skipCollapsedInCycle,
                 isRevealed = revealed,
+                fullScreen = fullScreen,
+                findBarOpen = findBarOpen,
                 swipeZoneEnabled = swipeZoneEnabled,
                 essentials = essentialList,
                 essentialLinks = essentialLinks,
@@ -453,6 +623,7 @@ private fun SidebarRoot(
                 foldedSpaces = foldedSpaces,
                 sleepingTabIds = sleepingTabIds,
                 mutedTabIds = mutedTabIds,
+                splitPaneIds = splitPaneIds,
                 pinnedLinks = pinnedLinks,
                 pinnedIcons = pinnedIcons.toMap(),
                 desktopTabs = if (zenSettings.enabled && zenSettings.syncSpaces) desktopView.withPendingSends(desktopSends) else emptyMap(),
@@ -467,12 +638,13 @@ private fun SidebarRoot(
                         tabListDirection = tabListDirection,
                         newTabPosition = newTabPosition,
                         hideButtonsOnScroll = hideButtonsOnScroll,
+                        tabScrubbing = tabScrubbing,
                         addressSwipeNewTab = addressSwipeNewTab,
                         addressSwipeTabs = addressSwipeTabs,
                         essentialsPerRow = essentialsPerRow,
                         haptics = haptics,
                         animations = animations,
-                        roundedFrame = roundedFrame,
+                        roundedFrame = roundedFrame && frameShownInFullScreen(fullScreenSetting, frameInFullScreen),
                         spacesShown = spacesShown,
                     ),
                 animateModeChanges = animateModeChanges,
@@ -538,15 +710,7 @@ private fun SidebarRoot(
                 openNewTab = { private -> openNewTab(activity, private) },
                 openSpaceHome = { openNewTab(activity, private = false, focus = false) },
                 closeTab = { tabId -> components.useCases.tabsUseCases.removeTab(tabId) },
-                onTabClosed = { private, wasLastTab ->
-                    activity.lifecycleScope.allowUndo(
-                        view = snackbarParent,
-                        settings = components.settings,
-                        message = activity.tabClosedUndoMessage(private),
-                        undoActionTitle = activity.getString(R.string.snackbar_deleted_undo),
-                        onCancel = { components.useCases.tabsUseCases.undo.invoke() },
-                        operation = {},
-                    )
+                onTabClosed = { _, wasLastTab ->
                     if (wasLastTab && navController(activity)?.currentDestination?.id == R.id.browserFragment) {
                         // An Essential Tab selected as the emptied Space's fallback is a real page:
                         // stay on it instead of the homepage (ticket 49).
@@ -554,6 +718,13 @@ private fun SidebarRoot(
                         val onEssential = selected != null && Essentials.processLinks.value.containsValue(selected)
                         if (!onEssential) navController(activity)?.navigate(NavGraphDirections.actionGlobalHome())
                     }
+                },
+                onCloseUndo = { info ->
+                    TabCloseUndo.offer(
+                        message = tabCloseUndoMessage(activity, info.source, info.count, info.isPrivate),
+                        splitBefore = info.splitBefore,
+                        onUndo = { components.useCases.tabsUseCases.undo.invoke() },
+                    )
                 },
                 setChosenMode = modeStore.chosenMode::set,
                 newTabBehaviour = { modeStore.newTabBehaviour.value },
@@ -614,6 +785,8 @@ private fun SidebarRoot(
                 },
                 closeTabs = { ids -> components.useCases.tabsUseCases.removeTabs(ids) },
                 moveEssential = essentials::move,
+                dissolveSplit = { SplitView.dissolve() },
+                removeSplitPane = { tabId -> SplitView.removePane(tabId) },
                 reactivateTab = { tabId -> components.core.store.dispatch(LastAccessAction.UpdateLastAccessAction(tabId)) },
                 navigation =
                     AddressNavigation(
@@ -656,6 +829,8 @@ private fun SidebarRoot(
                 unpinPinnedTab = spaces::unpinFromSpace,
                 renameEssential = essentials::rename,
                 renamePinnedTab = spaces::renamePin,
+                setEssentialUrl = { url, newUrl, title -> essentials.setUrl(url, newUrl, title) },
+                setPinnedUrl = { pinId, newUrl, title -> spaces.setPinUrl(pinId, newUrl, title) },
                 folders = FolderActions.of(spaces),
                 movePinnedTab = spaces::movePin,
                 pinnedToEssentials = { pinId ->
@@ -677,11 +852,52 @@ private fun SidebarRoot(
                     }
                 },
                 sleepTabs = { ids -> sleepTabs(activity, ids) },
-                closeUnpinnedTabs = { spaceId -> closeUnpinnedTabs(activity, snackbarParent, spaces, essentials, spaceId) },
+                closeUnpinnedTabs = { spaceId -> closeUnpinnedTabs(activity, spaces, essentials, spaceId) },
+                splitWithTab = { tabId, firstTabId, orientation ->
+                    val selected = components.core.store.state.selectedTabId
+                    val first = firstTabId ?: selected
+                    if (first != null) {
+                        startSplitFromSidebar(
+                            firstTabId = first,
+                            secondTabId = tabId,
+                            currentSelectedTabId = selected,
+                            selectTab = { id -> components.useCases.tabsUseCases.selectTab(id) },
+                            moveTab = { id, target, placeAfter ->
+                                components.useCases.tabsUseCases.moveTabs(listOf(id), target, placeAfter)
+                            },
+                            phone = isSplitPhoneWindow(activity),
+                            orientation = orientation,
+                        )
+                    }
+                },
+                splitAddPane = { tabId ->
+                    val group = SplitView.group.value
+                    val phone = isSplitPhoneWindow(activity)
+                    if (
+                        group != null &&
+                        group.paneIds.size in 2 until splitMaxPanes(phone) &&
+                        tabId !in group.paneIds &&
+                        components.core.store.state.findTab(tabId) != null
+                    ) {
+                        val afterPaneId = group.paneIds.lastOrNull()
+                        if (afterPaneId != null && SplitView.addPane(tabId, phone)) {
+                            val move = splitAddedPaneMove(tabId, afterPaneId)
+                            components.useCases.tabsUseCases.moveTabs(move.tabIds, move.targetTabId, move.placeAfter)
+                            components.useCases.tabsUseCases.selectTab(tabId)
+                        }
+                    }
+                },
                 toggleFold = modeStore::toggleFold,
                 unloadSpace = { spaceId ->
                     val browser = components.core.store.state
-                    sleepTabs(activity, spaces.data.tabsIn(spaceId, browser.tabs, essentials.linkedTabs.value.values.toSet()).filter { it != browser.selectedTabId })
+                    sleepTabs(
+                        activity,
+                        unloadSpaceTargets(
+                            tabsInSpace = spaces.data.tabsIn(spaceId, browser.tabs, essentials.linkedTabs.value.values.toSet()),
+                            selectedTabId = browser.selectedTabId,
+                            splitPaneIds = SplitView.tabIds(),
+                        ),
+                    )
                 },
                 moveTabToSpace = { tabId, spaceId ->
                     val wasSelected = components.core.store.state.selectedTabId == tabId
@@ -695,7 +911,7 @@ private fun SidebarRoot(
                 },
                 moveSpace = spaces::move,
                 setSpaceLocal = { id, local -> pt.dweep.sideraven.sync.ZenSync.get(activity).markLocal(id, local) },
-                deleteSpace = { spaceId -> deleteSpace(activity, snackbarParent, spaces, essentials, spaceId) },
+                deleteSpace = { spaceId -> deleteSpace(activity, spaces, essentials, spaceId) },
                 toggleMute = { tabId ->
                     components.core.store.state.findTab(tabId)?.mediaSessionState?.let { media ->
                         val muted = media.muted || tabId in mutedTabs.value
@@ -769,6 +985,18 @@ private fun SidebarRoot(
         // (unless Rounded frame is off: then content sits right against the Sidebar).
         val frameTop = (tint?.top ?: surface).toArgb()
         val frameBottom = (tint?.bottom ?: surface).toArgb()
+        val scheme = MaterialTheme.colorScheme
+        val chromeColors =
+            SideravenChromeColors(
+                frameTop = frameTop,
+                frameBottom = frameBottom,
+                headerBackground = scheme.surfaceContainer.toArgb(),
+                headerText = scheme.onSurface.toArgb(),
+                accent = accent.toArgb(),
+                outline = scheme.outlineVariant.toArgb(),
+                divider = scheme.outline.toArgb(),
+            )
+        LaunchedEffect(chromeColors) { SidebarGate.chromeColors.value = chromeColors }
         LaunchedEffect(state.framesContent, frameTop, frameBottom, frameCornerRadius) {
             onFrameChanged(state.framesContent, frameTop, frameBottom, frameCornerRadius)
         }
@@ -777,10 +1005,13 @@ private fun SidebarRoot(
         LaunchedEffect(state.framesContent, frameTop, frameBottom) {
             activity.themeManager.setFrameColors(activity, (frameTop to frameBottom).takeIf { state.framesContent })
         }
-        // Fenix's toolbar takes the Sidebar's colour only while the Sidebar frames content.
-        LaunchedEffect(state.framesContent, frameTop) { SidebarGate.sidebarSurface.value = frameTop.takeIf { state.framesContent } }
+        // Fenix's toolbar takes the frame colour at its position only while the Sidebar frames content.
+        LaunchedEffect(state.framesContent, frameTop, frameBottom) {
+            SidebarGate.sidebarFrame.value = SidebarFrameColors(frameTop, frameBottom).takeIf { state.framesContent }
+        }
         CompositionLocalProvider(
             pt.dweep.sideraven.theme.LocalFrameTint provides tint,
+            pt.dweep.sideraven.theme.LocalPureBlack provides pureBlack,
             LocalFaviconLoader provides { url, size -> Favicon(url = url, size = size, isPrivate = state.isPrivate) },
         ) {
         // Fenix's toolbar address, tapped, opens the pop-up over the toolbar.
@@ -826,6 +1057,18 @@ private fun SidebarRoot(
                             searchRequest = null
                             SidebarSearch.submit(activity, request, text, engine)
                         },
+                        websiteSearch =
+                            if (request.newTab) {
+                                null
+                            } else {
+                                components.core.store.state.selectedTabId?.let { id ->
+                                    websiteSearchOption(components.core.store.state.findTab(id)?.content?.url)
+                                }
+                            },
+                        onSubmitWebsite = { text, site ->
+                            searchRequest = null
+                            SidebarSearch.submitWebsite(activity, request, site, text)
+                        },
                         onSearchSettings = {
                             searchRequest = null
                             sidebarNavController(activity)?.navigate(org.mozilla.fenix.NavGraphDirections.actionGlobalSearchEngineFragment())
@@ -857,12 +1100,15 @@ private fun SidebarRoot(
             }
         }
         CompositionLocalProvider(LocalMediaPosition provides mediaPosition) {
-            SidebarContent(
-                state = state,
-                onIntent = { handler.handle(it, state) },
-                onDockedWidthChanged = { width -> onDockedWidthChanged(with(density) { width.roundToPx() }) },
-                onOverlayActiveChanged = onOverlayActiveChanged,
-            )
+            SideravenHapticsHost {
+                SidebarContent(
+                    state = state,
+                    onIntent = { handler.handle(it, state) },
+                    onDockedWidthChanged = { width -> onDockedWidthChanged(with(density) { width.roundToPx() }) },
+                    onOverlayActiveChanged = onOverlayActiveChanged,
+                    onDragCaptureChanged = onDragCaptureChanged,
+                )
+            }
         }
         }
     }
@@ -874,7 +1120,6 @@ private fun SidebarRoot(
  */
 private fun closeUnpinnedTabs(
     activity: HomeActivity,
-    snackbarParent: View,
     spaces: Spaces,
     essentials: Essentials,
     spaceId: String,
@@ -885,23 +1130,21 @@ private fun closeUnpinnedTabs(
     val tabIds = spaces.data.unpinnedTabsIn(spaceId, store.state.tabs, essentialTabs, spaces.pinnedLinks.value.values.toSet())
     if (tabIds.isEmpty()) return
     val snapshot = spaces.data
+    val splitBefore = SplitView.group.value
     val closedSelected = store.state.selectedTabId in tabIds
     components.useCases.tabsUseCases.removeTabs(tabIds)
     if (closedSelected && spaces.data.currentSpaceId == spaceId) {
         val target = spaces.data.switchTarget(spaceId, store.state.tabs, essentialTabs)
         if (target != null) components.useCases.tabsUseCases.selectTab(target) else openNewTab(activity, private = false, focus = false)
     }
-    activity.lifecycleScope.allowUndo(
-        view = snackbarParent,
-        settings = components.settings,
-        message = activity.resources.getQuantityString(R.plurals.sideraven_closed_tabs, tabIds.size, tabIds.size),
-        undoActionTitle = activity.getString(R.string.snackbar_deleted_undo),
-        onCancel = {
+    TabCloseUndo.offer(
+        message = tabCloseUndoMessage(activity, TabCloseSource.SpaceTabs, tabIds.size),
+        splitBefore = splitBefore,
+        onUndo = {
             // The tabs come back in their Space.
             spaces.restore(snapshot)
             components.useCases.tabsUseCases.undo.invoke()
         },
-        operation = {},
     )
 }
 
@@ -911,7 +1154,6 @@ private fun closeUnpinnedTabs(
  */
 private fun deleteSpace(
     activity: HomeActivity,
-    snackbarParent: View,
     spaces: Spaces,
     essentials: Essentials,
     spaceId: String,
@@ -919,6 +1161,7 @@ private fun deleteSpace(
     val components = activity.components
     val store = components.core.store
     val tabIds = store.state.tabs.filter { !it.content.private && spaces.data.spaceOf(it.id) == spaceId }.map { it.id }
+    val splitBefore = SplitView.group.value
     val snapshot = spaces.delete(spaceId) ?: return
     if (tabIds.isNotEmpty()) components.useCases.tabsUseCases.removeTabs(tabIds)
     if (snapshot.currentSpaceId == spaceId) {
@@ -927,16 +1170,13 @@ private fun deleteSpace(
         if (target != null) components.useCases.tabsUseCases.selectTab(target) else openNewTab(activity, private = false)
     }
     val name = snapshot.spaces.firstOrNull { it.id == spaceId }?.name.orEmpty()
-    activity.lifecycleScope.allowUndo(
-        view = snackbarParent,
-        settings = components.settings,
-        message = activity.getString(R.string.sideraven_space_deleted, name),
-        undoActionTitle = activity.getString(R.string.snackbar_deleted_undo),
-        onCancel = {
+    TabCloseUndo.offer(
+        message = tabCloseUndoMessage(activity, TabCloseSource.SpaceDeleted, tabIds.size, spaceName = name),
+        splitBefore = splitBefore,
+        onUndo = {
             spaces.restore(snapshot)
             if (tabIds.isNotEmpty()) components.useCases.tabsUseCases.undo.invoke()
         },
-        operation = {},
     )
 }
 
@@ -1023,7 +1263,16 @@ private fun RunAutoSleep(activity: HomeActivity) {
             activity.components.core.store.stateFlow.first { it.restoreComplete }
             while (true) {
                 val state = activity.components.core.store.state
-                val due = AutoSleep.due(state.tabs, state.selectedTabId, SidebarGate.sleepingTabs.value, timer, System.currentTimeMillis())
+                val due =
+                    AutoSleep.due(
+                        state.tabs,
+                        state.selectedTabId,
+                        SidebarGate.sleepingTabs.value,
+                        timer,
+                        System.currentTimeMillis(),
+                        // Both panes stay alive while a split is on (ticket 06).
+                        exempt = SplitView.tabIds(),
+                    )
                 if (due.isNotEmpty()) sleepTabs(activity, due)
                 kotlinx.coroutines.delay(AutoSleep.CHECK_EVERY_MS)
             }

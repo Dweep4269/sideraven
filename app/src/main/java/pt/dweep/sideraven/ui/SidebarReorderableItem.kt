@@ -8,8 +8,11 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.zIndex
 import org.mozilla.fenix.tabstray.browser.compose.ListReorderState
 
@@ -24,6 +27,8 @@ internal fun LazyItemScope.SidebarReorderableItem(
     state: ListReorderState,
     key: Any,
     position: Int,
+    onBoundsChanged: ((top: Float, height: Float) -> Unit)? = null,
+    onBoundsRemoved: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val moves = LocalSidebarMotion.current.moves
@@ -47,7 +52,24 @@ internal fun LazyItemScope.SidebarReorderableItem(
                 }
             else -> Modifier.zIndex(0f).then(sidebarItem())
         }
-    Box(modifier = modifier, propagateMinConstraints = true) {
+    DisposableEffect(key, onBoundsChanged != null) {
+        onDispose {
+            if (onBoundsChanged != null) onBoundsRemoved?.invoke()
+        }
+    }
+    Box(
+        modifier =
+            modifier.then(
+                if (onBoundsChanged != null) {
+                    Modifier.onGloballyPositioned { coordinates ->
+                        onBoundsChanged(coordinates.positionInRoot().y, coordinates.size.height.toFloat())
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+        propagateMinConstraints = true,
+    ) {
         content()
     }
 }

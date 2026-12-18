@@ -89,6 +89,7 @@ import org.mozilla.fenix.telemetry.ACTION_SHARE_CLICKED
 import org.mozilla.fenix.telemetry.ACTION_SITE_CUSTOM_CLICKED
 import org.mozilla.fenix.telemetry.SOURCE_ADDRESS_BAR
 import org.mozilla.fenix.telemetry.SURFACE_CUSTOM_TAB
+import org.mozilla.fenix.utils.Settings
 
 private const val CUSTOM_BUTTON_CLICK_RETURN_CODE = 0
 
@@ -112,6 +113,7 @@ private const val CUSTOM_BUTTON_CLICK_RETURN_CODE = 0
  * @param navController [NavController] to use for navigating to other in-app destinations.
  * @param closeTabDelegate Callback for when the current custom tab needs to be closed.
  * @param scope [CoroutineScope] used for running long running operations in background.
+ * @param settings [Settings] to access application settings.
  * @param isSandboxCustomTab Whether the custom tab is sandboxed.
  */
 @Suppress("LongParameterList")
@@ -129,6 +131,7 @@ class CustomTabBrowserToolbarMiddleware(
     private val navController: NavController,
     private val closeTabDelegate: () -> Unit,
     private val scope: CoroutineScope,
+    private val settings: Settings,
     private val isSandboxCustomTab: Boolean = false,
 ) : Middleware<BrowserToolbarState, BrowserToolbarAction> {
     private val customTab
@@ -174,7 +177,7 @@ class CustomTabBrowserToolbarMiddleware(
             }
 
             is StartPageActions.ProxyActivationAnimationFinished -> {
-                ipProtectionStore.dispatch(IPProtectionAction.ProxyActivationShown)
+                ipProtectionStore.dispatch(IPProtectionAction.ActivationAction.ProxyActivationShown)
                 next(action)
             }
 
@@ -273,14 +276,34 @@ class CustomTabBrowserToolbarMiddleware(
                         surface = SURFACE_CUSTOM_TAB,
                     )
                 )
+                // SIDERAVEN-HOOK: carry the 3-dot anchor to the Sideraven menu panel
+                val menuAnchor =
+                    pt.dweep.sideraven.ui.menu.SideravenMenuAnchors.toolbarMenuButton(
+                        pt.dweep.sideraven.ui.menu.SideravenMenuAnchors.windowKey(uiContext),
+                    )
                 navController.nav(
                     R.id.externalAppBrowserFragment,
-                    BrowserFragmentDirections.actionGlobalMenuDialogFragment(
-                        accesspoint = MenuAccessPoint.External,
-                        customTabSessionId = customTabId,
-                        isSandboxCustomTab = isSandboxCustomTab,
-                    ),
+                    when (settings.isMenuCustomizationEnabled) {
+                        true ->
+                            ExternalAppBrowserFragmentDirections.actionExternalAppBrowserFragmentToMenuFragment(
+                                accessPoint = MenuAccessPoint.External,
+                                customTabSessionId = customTabId,
+                                isSandboxCustomTab = isSandboxCustomTab,
+                                anchorLeft = menuAnchor?.left ?: -1,
+                                anchorTop = menuAnchor?.top ?: -1,
+                                anchorRight = menuAnchor?.right ?: -1,
+                                anchorBottom = menuAnchor?.bottom ?: -1,
+                            )
+
+                        else ->
+                            BrowserFragmentDirections.actionGlobalMenuDialogFragment(
+                                accesspoint = MenuAccessPoint.External,
+                                customTabSessionId = customTabId,
+                                isSandboxCustomTab = isSandboxCustomTab,
+                            )
+                    },
                 )
+                // SIDERAVEN-HOOK-END
             }
 
             is CopyToClipboardClicked -> handleCopyToClipboard()
@@ -528,7 +551,7 @@ class CustomTabBrowserToolbarMiddleware(
     private fun buildEndBrowserActions() = buildList {
         add(
             ActionButtonRes(
-                drawableResId = iconsR.drawable.mozac_ic_ellipsis_vertical_24,
+                drawableResId = iconsR.drawable.mozac_ic_more_vertical_round_24,
                 contentDescription = R.string.content_description_menu,
                 onClick = MenuClicked,
             )

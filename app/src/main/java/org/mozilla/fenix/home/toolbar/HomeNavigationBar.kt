@@ -17,7 +17,6 @@ import mozilla.components.compose.browser.toolbar.store.ToolbarGravity.Top
 import mozilla.components.support.utils.KeyboardState
 import mozilla.components.support.utils.keyboardAsState
 import org.mozilla.fenix.browser.browsingmode.BrowsingModeManager
-import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.utils.Settings
 import org.mozilla.fenix.wallpapers.WallpaperTheme
@@ -27,14 +26,12 @@ import org.mozilla.fenix.wallpapers.WallpaperTheme
  * for use within the [FenixHomeToolbar] framework.
  *
  * @param toolbarStore [BrowserToolbarStore] containing the navigation bar state.
- * @param appStore [AppStore] used to observe the currently applied wallpaper.
  * @param browsingModeManager [BrowsingModeManager] used to determine the current browsing mode.
  * @param settings [Settings] object to get the toolbar position and other settings.
  * @param hideWhenKeyboardShown If true, navigation bar will be hidden when the keyboard is visible.
  */
 class HomeNavigationBar(
     private val toolbarStore: BrowserToolbarStore,
-    private val appStore: AppStore,
     private val browsingModeManager: BrowsingModeManager,
     private val settings: Settings,
     private val hideWhenKeyboardShown: Boolean,
@@ -50,6 +47,7 @@ class HomeNavigationBar(
                     false -> Top
                 }
             }
+        val hasBottomStrip = remember { settings.shouldShowTabStripAtBottom || settings.shouldShowTabGroupsStrip }
         val isKeyboardVisible =
             if (hideWhenKeyboardShown) {
                 val keyboardState by keyboardAsState()
@@ -63,28 +61,23 @@ class HomeNavigationBar(
         if (uiState.displayState.navigationActions.isNotEmpty() && !isKeyboardVisible) {
             FirefoxTheme {
                 val colors = MaterialTheme.colorScheme
-                val hasWallpaperBackground =
-                    hasWallpaperBackground(appStore = appStore, settings = settings, isPrivateMode = isPrivateMode)
-                val edgeToEdgeColors = colors.withEdgeToEdgeToolbarColors()
                 MaterialTheme(
                     colorScheme =
                         // SIDERAVEN-HOOK: the bottom bar takes the Sidebar's frame colour, like the toolbar above it
                         pt.dweep.sideraven.SidebarToolbarColors.scheme(
-                            when {
-                                !hasWallpaperBackground -> colors
-                                settings.enableUniversalEdgeToEdgeWallpapers ->
-                                    colors.copy(
-                                        surface = Color.Transparent,
-                                        onSurface = WallpaperTheme.onWallpaper,
-                                    )
-                                else -> edgeToEdgeColors
+                            if (!isPrivateMode) {
+                                colors.copy(surface = Color.Transparent, onSurface = WallpaperTheme.onWallpaper)
+                            } else {
+                                colors
                             },
+                            bottom = settings.shouldUseBottomToolbar,
                         ),
                     // SIDERAVEN-HOOK-END
                 ) {
                     NavigationBar(
                         actions = uiState.displayState.navigationActions,
                         toolbarGravity = toolbarGravity,
+                        showDivider = toolbarGravity == Top && !hasBottomStrip,
                         onInteraction = { toolbarStore.dispatch(it) },
                     )
                 }

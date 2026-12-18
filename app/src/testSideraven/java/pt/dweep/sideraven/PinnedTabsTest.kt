@@ -11,6 +11,7 @@ import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.state.createTab
 import mozilla.components.browser.state.store.BrowserStore
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -91,6 +92,33 @@ class PinnedTabsTest {
 
         assertEquals(listOf("https://mail.example" to pin.linkedTabId!!), loaded)
         assertEquals(pin.linkedTabId, store.state.selectedTabId)
+    }
+
+    @Test
+    fun `WHEN a Pinned Tab's URL is replaced THEN the pin and its link stay on the tab`() {
+        add("mail")
+        handler.handle(SidebarIntent.PinToSpace("mail"), state())
+        val pin = state().pinned.single()
+
+        assertTrue(spaces.setPinUrl(pin.id, "https://mail.example/inbox", "Inbox"))
+
+        val updated = spaces.data.pinned.single()
+        assertEquals("https://mail.example/inbox", updated.url)
+        assertEquals("Inbox", updated.title)
+        assertEquals("mail", spaces.pinnedLinks.value[pin.id])
+    }
+
+    @Test
+    fun `WHEN a Pinned Tab's URL is already another pin's THEN the replacement is refused`() {
+        add("mail")
+        add("news")
+        handler.handle(SidebarIntent.PinToSpace("mail"), state())
+        handler.handle(SidebarIntent.PinToSpace("news"), state())
+        val pin = spaces.data.pinned.first { it.url == "https://mail.example" }
+
+        assertFalse(spaces.setPinUrl(pin.id, "https://news.example"))
+
+        assertEquals("https://mail.example", spaces.data.pinned.first { it.id == pin.id }.url)
     }
 
     @Test

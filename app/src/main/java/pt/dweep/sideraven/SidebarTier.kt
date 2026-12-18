@@ -56,8 +56,34 @@ enum class SidebarTier {
         /** Resolves the tier for the window a UI [Context] belongs to. */
         fun from(context: Context): SidebarTier =
             from(context.resources.configuration, PreferencesSidebarModeStore.get(context).phoneSidebar.value)
+
+        /** Whether the device, not the current window, is a tablet: smallest width >= 600dp. */
+        fun isTabletDevice(context: Context): Boolean =
+            context.resources.configuration.smallestScreenWidthDp >= QUALIFYING_WIDTH_DP
     }
 }
+
+/**
+ * The resolved colours of the app's chrome, from the Zen theme the Sidebar uses: the frame's
+ * gradient (also the gutter and corner slivers around split pane cards), the pane header's surface
+ * and text, the accent and the neutral outlines. Published by SidebarHost so view-based split
+ * chrome matches the Sidebar in day/night, Private Mode and Space themes.
+ */
+data class SideravenChromeColors(
+    val frameTop: Int,
+    val frameBottom: Int,
+    val headerBackground: Int,
+    val headerText: Int,
+    val accent: Int,
+    val outline: Int,
+    val divider: Int,
+)
+
+/** The frame's top and bottom colours while it frames content; Fenix's toolbar takes the end it sits at. */
+data class SidebarFrameColors(
+    val top: Int,
+    val bottom: Int,
+)
 
 /**
  * Whether and how the Sidebar shows, shared by the host and the `SIDERAVEN-HOOK`s (the toolbar's
@@ -100,8 +126,11 @@ object SidebarGate {
     /** Tabs put to sleep by Unload, until they are opened again. */
     val sleepingTabs = MutableStateFlow<Set<String>>(emptySet())
 
-    /** The frame's look, for the page corners at the toolbar's edge ([PageCornersDrawable]). */
+    /** The frame's look, for home's card and the content frame. */
     val frameLook = MutableStateFlow(FrameLook())
+
+    /** The app's resolved Zen chrome colours, for view-based Sideraven chrome (split pane headers and focus outline). */
+    val chromeColors = MutableStateFlow<SideravenChromeColors?>(null)
 
     /** Whether the Sidebar is shown for this tier: on both Qualifying Device tiers. */
     fun showsSidebar(tier: SidebarTier): Boolean = tier != SidebarTier.None
@@ -155,8 +184,8 @@ object SidebarGate {
         isNewTab: Boolean,
     ): Boolean = hidesShortcut(SidebarTier.from(context), isNewTab, PreferencesSidebarModeStore.get(context).toolbarTabButtons.value)
 
-    /** The Sidebar's surface colour while it shows (null otherwise): Fenix's toolbar takes it. */
-    val sidebarSurface = MutableStateFlow<Int?>(null)
+    /** The frame's top and bottom colours while it frames content (null otherwise): Fenix's toolbar takes its end. */
+    val sidebarFrame = MutableStateFlow<SidebarFrameColors?>(null)
 
     /** Emits whenever the Sidebar Mode, the Flap or the toolbar's tab buttons change, so the toolbar can rebuild its buttons. */
     fun modeChanges(context: Context): Flow<Any?> =
@@ -168,6 +197,12 @@ object SidebarGate {
 
     /** Whether the Auto-Hide Sidebar is currently revealed. One Sidebar per process. */
     val revealed = MutableStateFlow(false)
+
+    /** Whether Fenix is in video fullscreen: the Sidebar and its frame step aside for the page. */
+    val fullScreen = MutableStateFlow(false)
+
+    /** Whether Fenix's find bar is open: a Compact Sidebar steps aside so the bar is usable. */
+    val findBarOpen = MutableStateFlow(false)
 
     /**
      * The tab counter's click in Auto-Hide Mode: reveal the Sidebar. Returns false when not in

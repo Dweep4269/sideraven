@@ -9,14 +9,14 @@ import android.view.KeyEvent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.style.TextOverflow
 import mozilla.components.browser.state.search.SearchEngine
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,12 +70,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import mozilla.components.compose.browser.awesomebar.AwesomeBar
 import mozilla.components.concept.awesomebar.AwesomeBar as AwesomeBarConcept
 import org.mozilla.fenix.R
+import pt.dweep.sideraven.ui.menu.SideravenMenu
+import pt.dweep.sideraven.ui.menu.SideravenMenuDivider
+import pt.dweep.sideraven.ui.menu.SideravenMenuHeader
+import pt.dweep.sideraven.ui.menu.SideravenMenuIcon
+import pt.dweep.sideraven.ui.menu.SideravenMenuItem
+import pt.dweep.sideraven.ui.menu.SideravenMenuTokens
+import pt.dweep.sideraven.ui.menu.sideravenMenuBorder
+import pt.dweep.sideraven.ui.menu.sideravenMenuColors
 import mozilla.components.ui.icons.R as iconsR
 
 /**
@@ -123,6 +135,10 @@ class SearchOptions(
     val closeOnTapOutside: Boolean = true,
     val extras: SearchExtras? = null,
     val privatePrompt: PrivateSuggestionsPrompt? = null,
+    /** The current tab's site search option, when it is on an http/https page (ticket 21). */
+    val websiteSearch: pt.dweep.sideraven.WebsiteSearchOption? = null,
+    /** The website search row was chosen with [text] and [option]. */
+    val onSubmitWebsite: (text: String, option: pt.dweep.sideraven.WebsiteSearchOption) -> Unit = { _, _ -> },
 )
 
 /**
@@ -156,7 +172,24 @@ interface SearchExtras {
     fun cancel() = Unit
 }
 
-/** A 40dp icon button inside the pop-up's field. */
+/** The floating search panel's dimensions, all taken from the shared Sideraven menu language. */
+@Immutable
+internal data class SearchPopupPanelStyle(
+    val cornerDp: Dp,
+    val strokeDp: Dp,
+    val elevationDp: Dp,
+    val paddingDp: Dp,
+)
+
+internal fun searchPopupPanelStyle(): SearchPopupPanelStyle =
+    SearchPopupPanelStyle(
+        cornerDp = SideravenMenuTokens.PanelCorner,
+        strokeDp = SideravenMenuTokens.PanelStroke,
+        elevationDp = SideravenMenuTokens.PanelElevation,
+        paddingDp = SideravenMenuTokens.PanelPadding,
+    )
+
+/** A 44dp icon button inside the pop-up's field, in the menu row language. */
 @Composable
 private fun FieldButton(
     icon: Int,
@@ -164,17 +197,23 @@ private fun FieldButton(
     tag: String,
     onClick: () -> Unit,
 ) {
+    val colors = sideravenMenuColors()
     Box(
         modifier =
             Modifier
-                .size(40.dp)
-                .clip(MaterialTheme.shapes.small)
+                .size(44.dp)
+                .clip(RoundedCornerShape(SideravenMenuTokens.RowCorner))
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = label }
                 .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+        Icon(
+            painterResource(icon),
+            contentDescription = null,
+            modifier = Modifier.size(SideravenMenuTokens.LeadingIconSize),
+            tint = colors.icon,
+        )
     }
 }
 
@@ -249,6 +288,8 @@ fun SearchPopup(
             contentAlignment = Alignment.Center,
         ) {
             AnchoredOrCentred(placement) {
+            val panelStyle = searchPopupPanelStyle()
+            val panelColors = sideravenMenuColors()
             Surface(
                 modifier =
                     (if (placement is SearchPlacement.Anchored) Modifier else Modifier.widthIn(max = 600.dp).fillMaxWidth())
@@ -260,10 +301,11 @@ fun SearchPopup(
                             transformOrigin = origin
                         }
                         .testTag(SidebarTestTag.SEARCH_POPUP),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-                shadowElevation = 12.dp,
+                shape = RoundedCornerShape(panelStyle.cornerDp),
+                color = panelColors.panel,
+                tonalElevation = 0.dp,
+                shadowElevation = panelStyle.elevationDp,
+                border = sideravenMenuBorder(panelColors),
             ) {
                 SearchPopupContent(request, providers, onSubmit, onSuggestion, close, onOpenHome, options, fieldController)
             }
@@ -370,7 +412,7 @@ private fun SearchPopupContent(
     }
     // Rising from a bottom toolbar, the field sits at the bottom, nearest the toolbar and the thumb.
     val fieldAtBottom = (request.placement as? SearchPlacement.Anchored)?.toolbarAtTop == false
-    StackColumn(reversed = fieldAtBottom, modifier = Modifier.padding(12.dp)) {
+    StackColumn(reversed = fieldAtBottom, modifier = Modifier.padding(searchPopupPanelStyle().paddingDp)) {
         InlineCompletingField(
             query = field,
             preview = preview,
@@ -426,18 +468,34 @@ private fun SearchPopupContent(
                     Box(
                         modifier =
                             Modifier
-                                .size(40.dp)
-                                .clip(MaterialTheme.shapes.small)
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(SideravenMenuTokens.RowCorner))
                                 .clickable(role = Role.Button) { setField("", false) }
                                 .semantics { contentDescription = clearLabel }
                                 .testTag(SidebarTestTag.SEARCH_CLEAR),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(painterResource(iconsR.drawable.mozac_ic_cross_circle_fill_24), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(
+                            painterResource(iconsR.drawable.mozac_ic_cross_circle_fill_24),
+                            contentDescription = null,
+                            modifier = Modifier.size(SideravenMenuTokens.LeadingIconSize),
+                            tint = sideravenMenuColors().icon,
+                        )
                     }
                 }
             },
         )
+        options.websiteSearch?.takeIf { field.isNotBlank() }?.let { site ->
+            SearchActionRow(
+                text = stringResource(R.string.sideraven_search_website, site.host),
+                icon = iconsR.drawable.mozac_ic_globe_24,
+                tag = SidebarTestTag.SEARCH_WEBSITE,
+                onClick = {
+                    val text = controller.text?.trim()
+                    if (!text.isNullOrBlank()) options.onSubmitWebsite(text, site)
+                },
+            )
+        }
         options.clipboardLink?.let { link ->
             ClipboardChip(link, onPaste = { setField(link, false) }, onGo = { onSubmit(link) })
         }
@@ -457,18 +515,11 @@ private fun SearchPopupContent(
             )
         }
         if (onOpenHome != null) {
-            Text(
+            SearchActionRow(
                 text = stringResource(R.string.sideraven_search_open_home),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier =
-                    Modifier
-                        .padding(top = 4.dp)
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClick = onOpenHome)
-                        .padding(horizontal = 12.dp, vertical = 14.dp)
-                        .testTag(SidebarTestTag.SEARCH_OPEN_HOME),
+                icon = iconsR.drawable.mozac_ic_home_24,
+                tag = SidebarTestTag.SEARCH_OPEN_HOME,
+                onClick = onOpenHome,
             )
         }
         Box(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
@@ -568,6 +619,60 @@ private fun StackColumn(
     }
 }
 
+/** A plain menu row inside the pop-up: leading line icon and a single title, pressed fill only while held. */
+@Composable
+private fun SearchActionRow(
+    text: String,
+    icon: Int,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val colors = sideravenMenuColors()
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = SideravenMenuTokens.RowMinHeight)
+                .clip(RoundedCornerShape(SideravenMenuTokens.RowCorner))
+                .background(if (pressed) colors.rowPressed else Color.Transparent)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .testTag(tag)
+                .padding(
+                    start = SideravenMenuTokens.RowHorizontalPadding,
+                    end = SideravenMenuTokens.RowHorizontalPadding,
+                    top = SideravenMenuTokens.RowVerticalPadding,
+                    bottom = SideravenMenuTokens.RowVerticalPadding,
+                ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            modifier = Modifier.size(SideravenMenuTokens.LeadingIconSize),
+            tint = colors.icon,
+        )
+        Spacer(Modifier.width(SideravenMenuTokens.LeadingIconGap))
+        Text(
+            text = text,
+            style =
+                MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = SideravenMenuTokens.TitleSize,
+                    lineHeight = SideravenMenuTokens.TitleLineHeight,
+                ),
+            color = colors.text,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /**
  * The engine chip at the start of the field: the engine (or scope) this search uses; tap for
  * Fenix's engines, its scopes and its search settings.
@@ -580,48 +685,52 @@ private fun EngineChip(
     onSettings: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
+    val colors = sideravenMenuColors()
     val label = shown?.let { stringResource(R.string.search_engine_selector_content_description, it.name) }.orEmpty()
     Box(
         modifier =
             Modifier
                 .padding(start = 4.dp)
-                .size(40.dp)
-                .clip(MaterialTheme.shapes.small)
+                .size(44.dp)
+                .clip(RoundedCornerShape(SideravenMenuTokens.RowCorner))
                 .clickable(role = Role.Button) { open = true }
                 .semantics { contentDescription = label }
                 .testTag(SidebarTestTag.SEARCH_ENGINE_CHIP),
         contentAlignment = Alignment.Center,
     ) {
-        if (shown != null) EngineIcon(shown) else Icon(painterResource(iconsR.drawable.mozac_ic_search_24), contentDescription = null)
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text(
-                text = stringResource(R.string.search_header_menu_item_2),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        if (shown != null) {
+            EngineIcon(shown)
+        } else {
+            Icon(
+                painterResource(iconsR.drawable.mozac_ic_search_24),
+                contentDescription = null,
+                modifier = Modifier.size(SideravenMenuTokens.LeadingIconSize),
+                tint = colors.icon,
             )
+        }
+        SideravenMenu(expanded = open, onDismissRequest = { open = false }) {
+            SideravenMenuHeader(text = stringResource(R.string.search_header_menu_item_2))
             val (scopes, searchEngines) = engines.partition { it.type == SearchEngine.Type.APPLICATION }
             listOf(searchEngines, scopes).filter { it.isNotEmpty() }.forEach { group ->
                 group.forEach { engine ->
-                    DropdownMenuItem(
-                        text = { Text(engine.name) },
-                        leadingIcon = { EngineIcon(engine) },
+                    SideravenMenuItem(
+                        text = engine.name,
                         onClick = {
                             open = false
                             onPick(engine)
                         },
+                        leadingIcon = { EngineIcon(engine) },
                     )
                 }
-                HorizontalDivider()
+                SideravenMenuDivider()
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.search_settings_menu_item)) },
-                leadingIcon = { Icon(painterResource(iconsR.drawable.mozac_ic_settings_24), contentDescription = null) },
+            SideravenMenuItem(
+                text = stringResource(R.string.search_settings_menu_item),
                 onClick = {
                     open = false
                     onSettings()
                 },
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_settings_24) },
             )
         }
     }
@@ -630,11 +739,12 @@ private fun EngineChip(
 /** An engine's icon; Fenix's scope icons are monochrome and take the text colour. */
 @Composable
 private fun EngineIcon(engine: SearchEngine) {
+    val colors = sideravenMenuColors()
     Image(
         bitmap = engine.icon.asImageBitmap(),
         contentDescription = null,
-        modifier = Modifier.size(20.dp),
-        colorFilter = if (engine.type == SearchEngine.Type.APPLICATION) ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant) else null,
+        modifier = Modifier.size(SideravenMenuTokens.LeadingIconSize),
+        colorFilter = if (engine.type == SearchEngine.Type.APPLICATION) ColorFilter.tint(colors.supportingText) else null,
     )
 }
 
@@ -645,21 +755,36 @@ private fun ClipboardChip(
     onPaste: () -> Unit,
     onGo: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = sideravenMenuColors()
     Row(
         modifier =
             Modifier
                 .padding(top = 6.dp)
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .background(colors.surfaceContainerHighest)
-                .padding(start = 12.dp),
+                .clip(RoundedCornerShape(SideravenMenuTokens.RowCorner))
+                .background(colors.rowPressed)
+                .padding(start = SideravenMenuTokens.RowHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(iconsR.drawable.mozac_ic_link_24), contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+        Icon(
+            painterResource(iconsR.drawable.mozac_ic_link_24),
+            contentDescription = null,
+            modifier = Modifier.size(SideravenMenuTokens.TrailingIconSize),
+            tint = colors.icon,
+        )
         Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 6.dp)) {
-            Text(stringResource(R.string.sideraven_search_clipboard), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            Text(link, style = MaterialTheme.typography.bodySmall, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(R.string.sideraven_search_clipboard),
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = SideravenMenuTokens.SupportingSize),
+                color = colors.supportingText,
+            )
+            Text(
+                link,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = SideravenMenuTokens.SupportingSize, lineHeight = SideravenMenuTokens.SupportingLineHeight),
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         TextButton(onClick = onPaste, modifier = Modifier.testTag(SidebarTestTag.SEARCH_CLIPBOARD_PASTE)) {
             Text(stringResource(R.string.sideraven_search_paste))

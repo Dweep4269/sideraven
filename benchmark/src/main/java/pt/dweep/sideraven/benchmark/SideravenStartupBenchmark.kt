@@ -18,10 +18,13 @@ import org.junit.runner.RunWith
  * Sideraven's cold start, without and with its baseline profile (spec 0009). Reports time to
  * first frame and to fully drawn, as medians over the iterations.
  *
+ * On the minified dev package (ticket 38, never the release app):
  * ```
- * ./gradlew :benchmark:connectedForkReleaseAndroidTest \
+ * ./gradlew :benchmark:connectedForkDebugMinifiedAndroidTest \
  *   -Pandroid.testInstrumentationRunnerArguments.class=pt.dweep.sideraven.benchmark.SideravenStartupBenchmark
  * ```
+ * `forkDebugMinified` defaults to `app.sideraven.browser.debug`; the fallback is never the release
+ * package unless explicitly passed.
  */
 @RunWith(AndroidJUnit4::class)
 class SideravenStartupBenchmark {

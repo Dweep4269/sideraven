@@ -60,4 +60,15 @@ class SwipeToCloseGestureTest {
     fun `WHEN the fling is fast but diagonal THEN it springs back`() {
         assertFalse(closeSwipeCommits(armed = false, towardCloseSpeed = 2600f, crossSpeed = 2000f))
     }
+
+    @Test
+    fun `THEN a swipe arms and disarms once only when crossing the close threshold`() {
+        assertEquals(SwipeCloseHaptic.None, swipeCloseArmHaptic(wasArmed = false, raw = -39.9f, widthPx = 100f))
+        assertEquals(SwipeCloseHaptic.Arm, swipeCloseArmHaptic(wasArmed = false, raw = -40f, widthPx = 100f))
+        assertEquals(SwipeCloseHaptic.None, swipeCloseArmHaptic(wasArmed = true, raw = -45f, widthPx = 100f))
+        assertEquals(SwipeCloseHaptic.Disarm, swipeCloseArmHaptic(wasArmed = true, raw = -39.9f, widthPx = 100f))
+        assertEquals(SwipeCloseHaptic.None, swipeCloseArmHaptic(wasArmed = false, raw = -10f, widthPx = 100f))
+        assertEquals(SwipeCloseHaptic.Disarm, swipeCloseArmHaptic(wasArmed = true, raw = 0f, widthPx = 100f))
+        assertEquals(SwipeCloseHaptic.None, swipeCloseArmHaptic(wasArmed = false, raw = 0f, widthPx = 100f))
+    }
 }

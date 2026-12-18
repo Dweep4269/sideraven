@@ -16,11 +16,13 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,12 +33,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import pt.dweep.sideraven.ui.menu.SideravenMenuTokens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import mozilla.components.ui.autocomplete.InlineAutocompleteEditText
@@ -200,6 +204,12 @@ private const val TAIL_ALPHA = 0.40f
 /** A second keyboard request, this long after the first: the window's own focus settles first. */
 private const val IME_RETRY_MS = 120L
 
+/** The search field's border: primary when focused, readable outline when not (not the faint divider). */
+internal fun completingFieldBorderColor(
+    focused: Boolean,
+    scheme: ColorScheme,
+): Color = if (focused) scheme.primary else scheme.outline
+
 /**
  * The Search Pop-up's field: the upstream control behind this pop-up's own outline. The pop-up
  * composes [query] and the highlighted [preview]; the control owns everything in between
@@ -240,9 +250,9 @@ internal fun InlineCompletingField(
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .border(
-                    1.dp,
-                    if (focused) colors.primary else MaterialTheme.colorScheme.outline,
-                    MaterialTheme.shapes.small,
+                    SideravenMenuTokens.PanelStroke,
+                    completingFieldBorderColor(focused, colors),
+                    RoundedCornerShape(SideravenMenuTokens.RowCorner),
                 )
                 .padding(horizontal = 4.dp),
         contentAlignment = Alignment.CenterStart,

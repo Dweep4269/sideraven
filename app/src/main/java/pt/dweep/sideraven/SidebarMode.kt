@@ -58,14 +58,36 @@ enum class SidebarMode {
             }
         }
 
+        /**
+         * Whether skipping Collapsed still leaves at least two modes to cycle between. Only the
+         * Tablet tier offers a third mode; phone tiers keep Collapsed and Auto-Hide.
+         */
+        fun canSkipCollapsed(tier: SidebarTier): Boolean = available(tier).count { it != Collapsed } >= 2
+
+        /**
+         * Modes the Toggle cycles through at [tier]. When [skipCollapsed] is on, Collapsed leaves
+         * the cycle only where at least two modes remain; on phone tiers the setting has no
+         * effect so the Toggle never disappears or becomes a one-way dead button.
+         */
+        fun cycle(
+            tier: SidebarTier,
+            skipCollapsed: Boolean = false,
+        ): List<SidebarMode> {
+            val modes = available(tier)
+            if (!skipCollapsed) return modes
+            val withoutCollapsed = modes.filterNot { it == Collapsed }
+            return if (withoutCollapsed.size >= 2) withoutCollapsed else modes
+        }
+
         /** What the Toggle switches to from [current] at [tier]; null when there's nothing to cycle. */
         fun next(
             current: SidebarMode?,
             tier: SidebarTier,
+            skipCollapsed: Boolean = false,
         ): SidebarMode? {
-            val available = available(tier)
-            if (current == null || available.size < 2) return null
-            return available[(available.indexOf(current) + 1) % available.size]
+            val modes = cycle(tier, skipCollapsed)
+            if (current == null || modes.size < 2) return null
+            return modes[(modes.indexOf(current) + 1) % modes.size]
         }
     }
 }
@@ -142,14 +164,14 @@ enum class SpacesShown {
 enum class NewTabBehaviour { Search, HomePage, Blank }
 
 /**
- * What tapping an Essential or a Pinned Tab does. Zen's defaults: Essentials reopen their pinned
- * page like an app launcher; Pinned Tabs resume where they were left.
+ * What tapping an Essential or a Pinned Tab does. Zen's defaults: both resume where they were
+ * left; an Essential whose tab was unloaded (sleeping) resets to its pinned page first.
  */
 enum class PinTapAction {
     /** Load the pinned page in the pin's tab (a closed tab opens at the pinned page either way). */
     Reopen,
 
-    /** Switch to the pin's tab as it was left. */
+    /** Switch to the pin's tab as it was left; an unloaded Essential resets to its pinned page. */
     Resume,
 }
 
@@ -259,6 +281,9 @@ open class SidebarModeStore(
         val inBackup: Boolean,
     )
 
+    /** Whether the Toggle skips Collapsed Mode when cycling (ticket 50; off by default). */
+    val skipCollapsedInCycle = flag(KEY_SKIP_COLLAPSED_CYCLE, false)
+
     /** The user's chosen mode, or null before they've chosen one. */
     val chosenMode: Setting<SidebarMode?> =
         Setting(backend.getString(KEY_MODE)?.let { stored -> SidebarMode.entries.firstOrNull { it.name == stored } }) { mode ->
@@ -348,14 +373,23 @@ open class SidebarModeStore(
     /** How Spaces are presented: the icon row, or the Space Header (1.2's default is the Header). */
     val spacesShown = choice(KEY_SPACES_SHOWN, SpacesShown.Header)
 
-    /** Tapping an Essential: reopen its pinned page (Zen's default), or resume its tab. */
-    val essentialTap = choice(KEY_ESSENTIAL_TAP, PinTapAction.Reopen)
+    /** Tapping an Essential: resume its tab, resetting an unloaded one to the pinned page (Zen's default). */
+    val essentialTap = choice(KEY_ESSENTIAL_TAP, PinTapAction.Resume)
 
     /** Tapping a Pinned Tab: resume its tab (Zen's default), or reopen the pinned page. */
     val pinnedTap = choice(KEY_PINNED_TAP, PinTapAction.Resume)
 
+    /** Canvas split mode: left-right splits use the sliding canvas, toggled from the tablet Divider menu (off by default; phones are always on). */
+    val canvasSplitMode = flag(KEY_CANVAS_SPLIT, false)
+
+    /** Dynamic canvas split: top-down split branches use the sliding canvas too, toggled from their Divider menu (off by default, independent of horizontal canvas). */
+    val dynamicCanvasSplit = flag(KEY_DYNAMIC_CANVAS_SPLIT, false)
+
     /** The buttons row steps aside while the Tab List scrolls (on by default). */
     val hideButtonsOnScroll = flag(KEY_HIDE_BUTTONS, true)
+
+    /** Fast tab scrubbing: dragging along the Tab List's inner edge (on by default, ticket 48). */
+    val tabScrubbing = flag(KEY_TAB_SCRUBBING, true)
 
     /** Search Pop-up: hiding the keyboard closes it while nothing has been typed. Off by default: hiding it makes room to scroll. */
     val popupCloseOnKeyboardHide = flag(KEY_POPUP_KEYBOARD, false)
@@ -415,6 +449,9 @@ open class SidebarModeStore(
 
     /** Which system bars are hidden for a full-screen browser. */
     val fullScreen = choice(KEY_FULL_SCREEN, FullScreen.Off)
+
+    /** Whether the Rounded corners frame stays while the system bars are hidden (on by default). */
+    val frameInFullScreen = flag(KEY_FRAME_IN_FULL_SCREEN, true)
 
     /** Whether the dark theme is pure black, for OLED screens; it replaces Space themes. */
 
@@ -489,6 +526,7 @@ open class SidebarModeStore(
 
     private companion object {
         const val KEY_MODE = "chosen_mode"
+        const val KEY_SKIP_COLLAPSED_CYCLE = "skip_collapsed_in_cycle"
         const val KEY_SWIPE_ZONE = "swipe_zone_enabled"
         const val KEY_SHOW_INACTIVE = "show_inactive_section"
         const val KEY_INACTIVE_EXPANDED = "inactive_expanded"
@@ -510,6 +548,9 @@ open class SidebarModeStore(
         const val KEY_ESSENTIAL_TAP = "essential_tap_action"
         const val KEY_PINNED_TAP = "pinned_tap_action"
         const val KEY_HIDE_BUTTONS = "hide_buttons_on_scroll"
+        const val KEY_CANVAS_SPLIT = "canvas_split_mode"
+        const val KEY_DYNAMIC_CANVAS_SPLIT = "dynamic_canvas_split"
+        const val KEY_TAB_SCRUBBING = "tab_scrubbing"
         const val KEY_POPUP_KEYBOARD = "popup_close_on_keyboard_hide"
         const val KEY_POPUP_OUTSIDE = "popup_close_on_tap_outside"
         const val KEY_WIDTH = "sidebar_width"
@@ -527,6 +568,7 @@ open class SidebarModeStore(
         const val KEY_TAB_LIST_DIRECTION = "tab_list_direction"
         const val KEY_SPACE_THEMES = "space_themes"
         const val KEY_FULL_SCREEN = "full_screen"
+        const val KEY_FRAME_IN_FULL_SCREEN = "frame_in_full_screen"
         const val KEY_ADDRESS_SWIPE_NEW_TAB = "address_swipe_new_tab"
         const val KEY_ADDRESS_SWIPE_TABS = "address_swipe_tabs"
         const val KEY_TOOLBAR_TAB_BUTTONS = "toolbar_tab_buttons"
@@ -536,6 +578,12 @@ open class SidebarModeStore(
         const val KEY_CLOSE_BUTTONS = "close_buttons"
     }
 }
+
+/** Whether the Rounded corners frame shows: always with the bars on, or only when its switch is on. */
+internal fun frameShownInFullScreen(
+    fullScreen: FullScreen,
+    frameInFullScreen: Boolean,
+): Boolean = fullScreen == FullScreen.Off || frameInFullScreen
 
 /** In-memory store, for tests and previews. */
 class InMemorySidebarModeStore(initial: SidebarMode? = null) : SidebarModeStore(InMemorySettingsBackend()) {
@@ -547,15 +595,32 @@ class InMemorySidebarModeStore(initial: SidebarMode? = null) : SidebarModeStore(
 /** The app's SharedPreferences-backed store, one per process. */
 object PreferencesSidebarModeStore {
     private const val PREFS = "sideraven_sidebar"
+    private const val KEY_ESSENTIAL_TAP_MIGRATED = "essential_tap_resume_default"
 
     @Volatile private var instance: SidebarModeStore? = null
 
     fun get(context: Context): SidebarModeStore =
         instance ?: synchronized(this) {
             instance ?: allowDiskReads {
+                migrateEssentialTap(context.applicationContext)
                 SidebarModeStore(PreferencesSettingsBackend(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)))
             }.also { instance = it }
         }
+
+    /**
+     * 1.4: tapping an Essential resumes its tab (resetting it after unload). Existing installs
+     * stored the 1.3 default (Reopen) when the setting was first shown, so move that value to the
+     * new default once; the setting still offers Reopen.
+     */
+    private fun migrateEssentialTap(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ESSENTIAL_TAP_MIGRATED, false)) return
+        prefs.edit()
+            // The store's own key (SidebarModeStore's keys are private); see its KEY_ESSENTIAL_TAP.
+            .putString("essential_tap_action", PinTapAction.Resume.name)
+            .putBoolean(KEY_ESSENTIAL_TAP_MIGRATED, true)
+            .apply()
+    }
 }
 
 /** Watches a [Setting] from a composable. */

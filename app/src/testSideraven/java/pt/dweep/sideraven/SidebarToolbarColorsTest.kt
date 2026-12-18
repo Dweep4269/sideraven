@@ -6,30 +6,62 @@ package pt.dweep.sideraven
 
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Ticket 26: the toolbar hook, the wallpaper transparency, and when the frame colours apply. */
 class SidebarToolbarColorsTest {
     private val base = darkColorScheme()
+    private val frame = SidebarFrameColors(top = 0xFF112233.toInt(), bottom = 0xFF445566.toInt())
 
     @Test
-    fun `GIVEN a frame surface WHEN the hook runs THEN the surface takes it`() {
-        assertEquals(Color(0xFF112233.toInt()), SidebarToolbarColors.toolbarScheme(base, 0xFF112233.toInt()).surface)
+    fun `GIVEN a frame WHEN the toolbar is at the top THEN the surface takes the frame top`() {
+        val scheme = SidebarToolbarColors.toolbarScheme(base, frame, bottom = false)
+
+        assertEquals(Color(0xFF112233.toInt()), scheme.surface)
     }
 
     @Test
-    fun `GIVEN no frame surface WHEN the hook runs THEN the base stays`() {
-        assertEquals(base.surface, SidebarToolbarColors.toolbarScheme(base, null).surface)
+    fun `GIVEN a gradient frame WHEN the toolbar is at the bottom THEN the surface takes the frame bottom`() {
+        val scheme = SidebarToolbarColors.toolbarScheme(base, frame, bottom = true)
+
+        assertEquals(Color(0xFF445566.toInt()), scheme.surface)
+    }
+
+    @Test
+    fun `GIVEN a frame WHEN the toolbar surface is set THEN its surface containers follow the frame, not the base neutrals`() {
+        val bottom = SidebarToolbarColors.toolbarScheme(base, frame, bottom = true)
+        val top = SidebarToolbarColors.toolbarScheme(base, frame, bottom = false)
+        val bottomFrame = Color(0xFF445566.toInt())
+
+        assertEquals(bottomFrame, bottom.surfaceContainerLowest)
+        assertEquals(lerp(bottomFrame, base.onSurface, 0.06f), bottom.surfaceContainer)
+        assertEquals(lerp(bottomFrame, base.onSurface, 0.10f), bottom.surfaceContainerHigh)
+        assertEquals(lerp(bottomFrame, base.onSurface, 0.14f), bottom.surfaceContainerHighest)
+        assertEquals(lerp(Color(0xFF112233.toInt()), base.onSurface, 0.14f), top.surfaceContainerHighest)
+        assertNotEquals(base.surfaceContainerHighest, bottom.surfaceContainerHighest)
+    }
+
+    @Test
+    fun `GIVEN no frame WHEN the hook runs THEN the base stays`() {
+        val scheme = SidebarToolbarColors.toolbarScheme(base, null, bottom = false)
+
+        assertEquals(base.surface, scheme.surface)
+        assertEquals(base.surfaceContainerHighest, scheme.surfaceContainerHighest)
     }
 
     @Test
     fun `GIVEN a transparent base WHEN the hook runs THEN the wallpaper shows through`() {
         val transparent = base.copy(surface = Color.Transparent)
 
-        assertEquals(Color.Transparent, SidebarToolbarColors.toolbarScheme(transparent, 0xFF112233.toInt()).surface)
+        val scheme = SidebarToolbarColors.toolbarScheme(transparent, frame, bottom = true)
+
+        assertEquals(Color.Transparent, scheme.surface)
+        assertEquals(transparent.surfaceContainerHighest, scheme.surfaceContainerHighest)
     }
 
     @Test

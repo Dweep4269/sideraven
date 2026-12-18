@@ -191,7 +191,10 @@ class ZenSync(
                 )
             }
         }
-        if (options.syncEssentials) essentials.applyRemote(imported.essentials)
+        if (options.syncEssentials) {
+            essentials.applyRemote(imported.essentials)
+            essentials.pruneLinks()
+        }
         base.save(ZenProjection.baseOf(snapshot, ZenProjection.heldRecords(imported, options)))
         updateSettings { it.copy(enabled = true, firstSyncDone = true, seenSpaces = it.seenSpaces + desktopSpaceIds(snapshot)) }
     }
@@ -296,7 +299,10 @@ class ZenSync(
             )
         }
         movedPins.forEach { (pin, tabId) -> tabId?.let { spaces.linkPin(pin.id, it) } }
-        if (options.syncEssentials) essentials.applyRemote(imported.essentials)
+        if (options.syncEssentials) {
+            essentials.applyRemote(imported.essentials)
+            essentials.pruneLinks()
+        }
 
         base.save(ZenProjection.baseOf(snapshot, ZenProjection.heldRecords(imported, options)))
         updateSettings { it.copy(enabled = true, firstSyncDone = true, seenSpaces = it.seenSpaces + desktopSpaceIds(snapshot)) }
@@ -507,6 +513,8 @@ class ZenSync(
                 val old = current[essential.id]?.url ?: return@forEach
                 if (old != essential.url) essentials.relink(old, essential.url)?.let { tabId -> followAddress(tabId, old, essential.url) }
             }
+            // The address moves above are done; links to Essentials desktop removed can go.
+            essentials.pruneLinks()
         }
         return ZenProjection.heldRecords(imported, options)
     }

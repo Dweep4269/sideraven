@@ -73,6 +73,24 @@ private const val CLOSE_ANGLE_RATIO = 1.5f
 /** What a gesture is once it passes touch slop (ticket 41). */
 internal enum class CloseGestureKind { None, Scroll, Swipe }
 
+/** The haptic change when a close swipe crosses its arm threshold. */
+internal enum class SwipeCloseHaptic { None, Arm, Disarm }
+
+/** Whether a swipe at [raw] px (toward-close negative) is past the close arm threshold. */
+internal fun swipeCloseArmHaptic(
+    wasArmed: Boolean,
+    raw: Float,
+    widthPx: Float,
+): SwipeCloseHaptic {
+    val threshold = widthPx.coerceAtLeast(1f) * CLOSE_THRESHOLD_FRACTION
+    val nowArmed = raw <= -threshold
+    return when {
+        nowArmed && !wasArmed -> SwipeCloseHaptic.Arm
+        !nowArmed && wasArmed -> SwipeCloseHaptic.Disarm
+        else -> SwipeCloseHaptic.None
+    }
+}
+
 /**
  * Ticket 41's gate: past [slopPx], a gesture is a close swipe only when it is clearly horizontal —
  * at least [CLOSE_ANGLE_RATIO] times as far across as down. Anything else is a scroll, and a
@@ -158,9 +176,12 @@ internal fun SwipeToClose(
         // Applied at once, not queued: a queued move left over when the finger lifts would
         // cancel the spring back and leave the row where it was.
         scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(shown) }
-        val nowArmed = raw <= -(widthPx * CLOSE_THRESHOLD_FRACTION)
-        if (nowArmed && !armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-        armed = nowArmed
+        when (swipeCloseArmHaptic(armed, raw, widthPx)) {
+            SwipeCloseHaptic.Arm -> haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            SwipeCloseHaptic.Disarm -> haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            SwipeCloseHaptic.None -> Unit
+        }
+        armed = raw <= -(widthPx * CLOSE_THRESHOLD_FRACTION)
     }
 
     fun endDrag(velocityX: Float, velocityY: Float) {
@@ -176,8 +197,8 @@ internal fun SwipeToClose(
         raw = 0f
         armed = false
         if (commits) {
-            // A softer tick than the arm's; a flick that never armed gets only this one.
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            // A distinct confirm on commit; a flick that never armed gets only this one.
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             scope.launch { commit(towardClose) }
         } else {
             scope.launch { offset.animateTo(0f, motion.springSettle(), towardClose) }

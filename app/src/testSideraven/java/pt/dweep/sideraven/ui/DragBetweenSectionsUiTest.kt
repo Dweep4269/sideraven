@@ -104,13 +104,108 @@ class DragBetweenSectionsUiTest {
     }
 
     @Test
-    fun `WHEN an inactive tab is dragged up out of its section THEN it is reactivated`() {
+    fun `WHEN the focused active tab is held over another active row THEN the split puts the dragged tab first and the target second`() {
+        render()
+
+        val first = composeRule.onNodeWithContentDescription("Tab one").fetchSemanticsNode().boundsInRoot
+        val second = composeRule.onNodeWithContentDescription("Tab two").fetchSemanticsNode().boundsInRoot
+        val dy = second.center.y - first.center.y
+        composeRule.onNodeWithContentDescription("Tab one").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            val steps = 24
+            repeat(steps) {
+                moveBy(Offset(0f, dy / steps))
+                advanceEventTime(16)
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(450)
+        composeRule.onNodeWithContentDescription("Tab one").performTouchInput { up() }
+        composeRule.waitForIdle()
+
+        assertEquals(
+            "all intents: $intents",
+            listOf<SidebarIntent>(SidebarIntent.SplitWithTab(tabId = "t2", firstTabId = "t1")),
+            intents.filterIsInstance<SidebarIntent.SplitWithTab>(),
+        )
+    }
+
+    @Test
+    fun `WHEN the focused active tab is dragged right over content THEN the sidebar row dwell does not fire`() {
+        render()
+
+        composeRule.onNodeWithContentDescription("Tab one").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            val steps = 24
+            repeat(steps) {
+                moveBy(Offset(24f, 60f / steps))
+                advanceEventTime(16)
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(450)
+        composeRule.onNodeWithContentDescription("Tab one").performTouchInput { up() }
+        composeRule.waitForIdle()
+
+        assertEquals(emptyList<SidebarIntent>(), intents.filterIsInstance<SidebarIntent.SplitWithTab>())
+    }
+
+    @Test
+    fun `WHEN an inactive tab is held over an active row for the dwell THEN a split starts with the active row first`() {
+        render()
+
+        composeRule.onNodeWithContentDescription("Old tab").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            val steps = 24
+            repeat(steps) {
+                moveBy(Offset(0f, -120f / steps))
+                advanceEventTime(16)
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(450)
+        composeRule.onNodeWithContentDescription("Old tab").performTouchInput { up() }
+        composeRule.waitForIdle()
+
+        assertEquals(
+            "all intents: $intents",
+            listOf<SidebarIntent>(SidebarIntent.SplitWithTab(tabId = "old", firstTabId = "t2")),
+            intents.filterIsInstance<SidebarIntent.SplitWithTab>(),
+        )
+    }
+
+    @Test
+    fun `WHEN an inactive tab is dropped on an active row without dwelling THEN no split starts`() {
         render()
 
         composeRule.onNodeWithContentDescription("Old tab").performTouchInput { longPressDrag(dy = -120f) }
         composeRule.waitForIdle()
 
-        assertEquals(listOf<SidebarIntent>(SidebarIntent.ReactivateTab("old")), intents.filterIsInstance<SidebarIntent.ReactivateTab>())
+        assertEquals(
+            "all intents: $intents",
+            listOf<SidebarIntent>(SidebarIntent.ReactivateTab("old")),
+            intents,
+        )
+    }
+
+    @Test
+    fun `WHEN an inactive tab dwells partway then moves away THEN the split is cancelled`() {
+        render()
+
+        composeRule.onNodeWithContentDescription("Old tab").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            repeat(24) {
+                moveBy(Offset(0f, -120f / 24))
+                advanceEventTime(16)
+            }
+            moveBy(Offset(0f, 400f))
+        }
+        composeRule.mainClock.advanceTimeBy(450)
+        composeRule.onNodeWithContentDescription("Old tab").performTouchInput { up() }
+        composeRule.waitForIdle()
+
+        assertEquals(emptyList<SidebarIntent>(), intents.filterIsInstance<SidebarIntent.SplitWithTab>())
     }
 
     // Guards the gesture itself: an earlier change consumed long-presses and silently broke drags.

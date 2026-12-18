@@ -29,9 +29,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,6 +82,11 @@ import androidx.compose.ui.unit.sp
 import org.mozilla.fenix.R
 import pt.dweep.sideraven.SidebarIntent
 import pt.dweep.sideraven.SidebarSpace
+import pt.dweep.sideraven.ui.menu.SideravenMenu
+import pt.dweep.sideraven.ui.menu.SideravenMenuHeader
+import pt.dweep.sideraven.ui.menu.SideravenMenuIcon
+import pt.dweep.sideraven.ui.menu.SideravenMenuItem
+import pt.dweep.sideraven.ui.menu.SideravenMenuTokens
 import mozilla.components.ui.icons.R as iconsR
 
 /** Emoji offered when creating a Space (any emoji can be typed instead). */
@@ -160,12 +165,17 @@ internal fun SpaceRow(
             },
             listItems = {
                 spaces.forEach { space ->
-                    DropdownMenuItem(
-                        leadingIcon = { SpaceIcon(space.icon, size = 20.dp) },
-                        text = {
-                            Text(
-                                text = space.name,
-                                color = if (space.isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    SideravenMenuItem(
+                        text = space.name,
+                        onClick = {
+                            listOpen = false
+                            if (!space.isCurrent) onIntent(SidebarIntent.SwitchSpace(space.id))
+                        },
+                        leadingIcon = {
+                            SpaceIcon(
+                                space.icon,
+                                size = SideravenMenuTokens.LeadingIconSize,
+                                tint = LocalContentColor.current,
                             )
                         },
                         trailingIcon =
@@ -180,19 +190,16 @@ internal fun SpaceRow(
                             } else {
                                 null
                             },
-                        onClick = {
-                            listOpen = false
-                            if (!space.isCurrent) onIntent(SidebarIntent.SwitchSpace(space.id))
-                        },
+                        active = space.isCurrent,
                     )
                 }
-                DropdownMenuItem(
-                    leadingIcon = { Icon(painterResource(iconsR.drawable.mozac_ic_plus_24), contentDescription = null) },
-                    text = { Text(newSpaceLabel) },
+                SideravenMenuItem(
+                    text = newSpaceLabel,
                     onClick = {
                         listOpen = false
                         creating = true
                     },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_plus_24) },
                 )
             },
             onIntent = onIntent,
@@ -279,7 +286,7 @@ internal fun SpaceRow(
                                 },
                         contentAlignment = Alignment.Center,
                     ) {
-                        DropdownMenu(
+                        SideravenMenu(
                             expanded = itemMenuOpen,
                             onDismissRequest = { itemMenuOpen = false },
                             modifier = Modifier.testTag(SidebarTestTag.SPACE_MENU),
@@ -420,53 +427,51 @@ private fun SpaceMenuItems(
     onDelete: () -> Unit,
 ) {
     // The Space's name, now that the Sidebar no longer shows it above the tabs.
-    Text(
-        text = space.name,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-    )
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.sideraven_space_edit)) },
+    SideravenMenuHeader(text = space.name)
+    SideravenMenuItem(
+        text = stringResource(R.string.sideraven_space_edit),
         onClick = {
             onDismiss()
             onEdit()
         },
+        leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_edit_24) },
     )
     if (space.isCurrent) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.sideraven_new_folder)) },
+        SideravenMenuItem(
+            text = stringResource(R.string.sideraven_new_folder),
             onClick = {
                 onDismiss()
                 onNewFolder()
             },
+            leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_folder_add_24) },
         )
     }
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.sideraven_unload_all)) },
+    SideravenMenuItem(
+        text = stringResource(R.string.sideraven_unload_all),
         onClick = {
             onDismiss()
             onUnload()
         },
+        leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_zen_moon) },
     )
     if (space.unpinnedCount > 0) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.sideraven_close_unpinned)) },
+        SideravenMenuItem(
+            text = stringResource(R.string.sideraven_close_unpinned),
             onClick = {
                 onDismiss()
                 onCloseUnpinned()
             },
+            leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_tab_group_close_24) },
         )
     }
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.sideraven_space_delete)) },
-        enabled = canDelete,
+    SideravenMenuItem(
+        text = stringResource(R.string.sideraven_space_delete),
         onClick = {
             onDismiss()
             onDelete()
         },
+        enabled = canDelete,
+        leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_delete_24) },
     )
 }
 
@@ -560,14 +565,14 @@ private fun SpaceHeader(
             contentAlignment = Alignment.Center,
         ) {
             // Both menus hang off the icon, like the icon row's menu hangs off its icon.
-            DropdownMenu(
+            SideravenMenu(
                 expanded = listOpen,
                 onDismissRequest = onCloseList,
                 modifier = Modifier.testTag(SidebarTestTag.SPACE_MENU),
             ) {
                 listItems()
             }
-            DropdownMenu(
+            SideravenMenu(
                 expanded = menuOpen,
                 onDismissRequest = onCloseMenu,
                 modifier = Modifier.testTag(SidebarTestTag.SPACE_MENU),
@@ -680,15 +685,25 @@ internal fun CollapsedSpaceButton(
         ) {
             SpaceIcon(current.icon, size = 18.dp)
         }
-        DropdownMenu(
+        SideravenMenu(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false },
             modifier = Modifier.testTag(SidebarTestTag.SPACE_MENU),
         ) {
             spaces.forEach { space ->
-                DropdownMenuItem(
-                    text = { Text(space.name) },
-                    leadingIcon = { SpaceIcon(space.icon, size = 18.dp) },
+                SideravenMenuItem(
+                    text = space.name,
+                    onClick = {
+                        menuOpen = false
+                        onIntent(SidebarIntent.SwitchSpace(space.id))
+                    },
+                    leadingIcon = {
+                        SpaceIcon(
+                            space.icon,
+                            size = SideravenMenuTokens.LeadingIconSize,
+                            tint = LocalContentColor.current,
+                        )
+                    },
                     trailingIcon =
                         if (space.isCurrent) {
                             {
@@ -701,21 +716,16 @@ internal fun CollapsedSpaceButton(
                         } else {
                             null
                         },
-                    onClick = {
-                        menuOpen = false
-                        onIntent(SidebarIntent.SwitchSpace(space.id))
-                    },
+                    active = space.isCurrent,
                 )
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.sideraven_new_space)) },
-                leadingIcon = {
-                    Icon(painter = painterResource(iconsR.drawable.mozac_ic_plus_24), contentDescription = null, modifier = Modifier.size(18.dp))
-                },
+            SideravenMenuItem(
+                text = stringResource(R.string.sideraven_new_space),
                 onClick = {
                     menuOpen = false
                     creating = true
                 },
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_plus_24) },
             )
         }
     }
@@ -740,6 +750,7 @@ internal fun CollapsedSpaceButton(
 internal fun SpaceIcon(
     icon: String,
     size: androidx.compose.ui.unit.Dp,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val zen = ZenIcons.drawableFor(icon)
     when {
@@ -748,7 +759,7 @@ internal fun SpaceIcon(
                 painter = painterResource(zen),
                 contentDescription = null,
                 modifier = Modifier.size(size),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = tint,
             )
         ZenIcons.isZenIcon(icon) || icon.isBlank() ->
             Box(Modifier.size(size * 0.4f).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant))

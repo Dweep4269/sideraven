@@ -31,6 +31,17 @@ fun remainingInset(
 ): Float = (insetPx - gapToWindowEdgePx).coerceAtLeast(0f)
 
 /**
+ * The inset the Sidebar pads by for a system bar: the larger of what is visible right now and the
+ * bar's resting size (ignoring visibility). The tablet's navigation handle hides between touches
+ * and pops in on touch; padding by only the visible inset made the Sidebar Address Bar jump up and
+ * down by the handle's height.
+ */
+fun stableInset(
+    visible: Int,
+    resting: Int,
+): Int = maxOf(visible, resting)
+
+/**
  * How far (px, screen x) an ancestor is sliding the Sidebar right now. Insets are worked out from
  * where it rests, so a Sidebar part way out keeps its shape instead of padding its hidden part.
  */
@@ -41,7 +52,10 @@ internal val LocalSidebarSlide = staticCompositionLocalOf<() -> Float> { { 0f } 
  * doesn't already clear, so it never gets the status bar twice.
  */
 @Composable
-internal fun Modifier.remainingInsetsPadding(insets: WindowInsets): Modifier {
+internal fun Modifier.remainingInsetsPadding(
+    insets: WindowInsets,
+    resting: WindowInsets = insets,
+): Modifier {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val root = LocalView.current.rootView
@@ -50,10 +64,10 @@ internal fun Modifier.remainingInsetsPadding(insets: WindowInsets): Modifier {
     var bottomGap by remember { mutableFloatStateOf(0f) }
     var left by remember { mutableFloatStateOf(0f) }
     var rightGap by remember { mutableFloatStateOf(0f) }
-    val padTop = remainingInset(insets.getTop(density).toFloat(), top)
-    val padBottom = remainingInset(insets.getBottom(density).toFloat(), bottomGap)
-    val padLeft = remainingInset(insets.getLeft(density, direction).toFloat(), left)
-    val padRight = remainingInset(insets.getRight(density, direction).toFloat(), rightGap)
+    val padTop = remainingInset(stableInset(insets.getTop(density), resting.getTop(density)).toFloat(), top)
+    val padBottom = remainingInset(stableInset(insets.getBottom(density), resting.getBottom(density)).toFloat(), bottomGap)
+    val padLeft = remainingInset(stableInset(insets.getLeft(density, direction), resting.getLeft(density, direction)).toFloat(), left)
+    val padRight = remainingInset(stableInset(insets.getRight(density, direction), resting.getRight(density, direction)).toFloat(), rightGap)
     return this
         .onGloballyPositioned {
             val position = it.positionInWindow()

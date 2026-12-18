@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M13,3h-2v10h2z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M17.83,5.17l-1.42,1.42C18.99,8.03 20,10.39 20,13c0,4.42 -3.58,8 -8,8s-8,-3.58 -8,-8c0,-2.61 1.01,-4.97 2.59,-6.41L5.17,5.17C3.23,7.05 2,9.88 2,13c0,5.52 4.48,10 10,10s10,-4.48 10,-10c0,-3.12 -1.23,-5.95 -3.17,-7.83z" />
+</vector>

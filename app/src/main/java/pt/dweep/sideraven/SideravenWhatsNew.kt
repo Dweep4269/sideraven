@@ -25,7 +25,7 @@ object SideravenWhatsNew {
     private const val LAST_VERSION = "last_version"
 
     /** Must match the bundled changelog file (`docs/changelog/<version>.md`). */
-    const val CURRENT_VERSION = "1.3.0"
+    const val CURRENT_VERSION = "1.4.0"
 
     fun maybeShow(activity: FragmentActivity) {
         activity.lifecycleScope.launch {

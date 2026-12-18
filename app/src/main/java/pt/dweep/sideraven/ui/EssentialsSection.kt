@@ -25,8 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -95,6 +93,11 @@ import androidx.compose.ui.unit.dp
 import org.mozilla.fenix.R
 import pt.dweep.sideraven.SidebarEssential
 import pt.dweep.sideraven.SidebarIntent
+import pt.dweep.sideraven.ui.menu.SideravenMenu
+import pt.dweep.sideraven.ui.menu.SideravenMenuExpandableItem
+import pt.dweep.sideraven.ui.menu.SideravenMenuIcon
+import pt.dweep.sideraven.ui.menu.SideravenMenuItem
+import pt.dweep.sideraven.ui.menu.SideravenMenuTokens
 import mozilla.components.ui.icons.R as iconsR
 
 /** Tile heights: regular, and the larger tiles of a short (1–3) row. */
@@ -125,6 +128,9 @@ fun EssentialsSection(
     canPinToSpace: Boolean = false,
     // Whether tapping reopens the pinned page (TalkBack names the tap after it).
     reopenOnTap: Boolean = false,
+    // The page on screen, for "Replace with current URL".
+    currentUrl: String? = null,
+    currentTitle: String? = null,
 ) {
     val label = stringResource(R.string.sideraven_essentials)
     val colors = MaterialTheme.colorScheme
@@ -212,6 +218,8 @@ fun EssentialsSection(
                                 onMoveLater = essentials.moveTo(essential, 1, onIntent),
                                 canPinToSpace = canPinToSpace,
                                 reopenOnTap = reopenOnTap,
+                                currentUrl = currentUrl,
+                                currentTitle = currentTitle,
                             )
                         }
                     }
@@ -244,6 +252,8 @@ fun EssentialsSection(
                         onMoveLater = essentials.moveTo(essential, 1, onIntent),
                         canPinToSpace = canPinToSpace,
                         reopenOnTap = reopenOnTap,
+                        currentUrl = currentUrl,
+                        currentTitle = currentTitle,
                     )
                 }
             }
@@ -278,6 +288,9 @@ private fun EssentialTile(
     onMoveLater: (() -> Unit)? = null,
     canPinToSpace: Boolean = false,
     reopenOnTap: Boolean = false,
+    // The page on screen, for "Replace with current URL".
+    currentUrl: String? = null,
+    currentTitle: String? = null,
 ) {
     val drag = LocalSidebarDrag.current
     val pinToSpaceLabel = stringResource(R.string.sideraven_pin_to_this_space)
@@ -306,6 +319,8 @@ private fun EssentialTile(
     val closeLabel = stringResource(R.string.sideraven_close_tab)
     val renameLabel = stringResource(R.string.sideraven_rename)
     var renaming by remember { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
+    var editingUrl by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.small
 
     Box(
@@ -417,53 +432,89 @@ private fun EssentialTile(
             Box(modifier = iconModifier) { LocalFaviconLoader.current(essential.url, 24.dp) }
         }
 
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        SideravenMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             if (!essential.isGhost) {
-                DropdownMenuItem(
-                    text = { Text(resetLabel) },
+                SideravenMenuItem(
+                    text = resetLabel,
                     onClick = {
                         menuOpen = false
                         onIntent(SidebarIntent.ResetEssential(essential.url))
                     },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_arrow_counter_clockwise_24) },
                 )
                 if (!essential.isSelected && !essential.sleeping) {
-                    DropdownMenuItem(
-                        text = { Text(unloadLabel) },
+                    SideravenMenuItem(
+                        text = unloadLabel,
                         onClick = {
                             menuOpen = false
                             onIntent(SidebarIntent.UnloadEssential(essential.url))
                         },
+                        leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_zen_moon) },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sideraven_unload_others)) },
+                SideravenMenuItem(
+                    text = stringResource(R.string.sideraven_unload_others),
                     onClick = {
                         menuOpen = false
                         onIntent(SidebarIntent.UnloadOthers(UnloadOthersFrom.Essential(essential.url)))
                     },
+                    leadingIcon = { SideravenMenuIcon(R.drawable.sideraven_zen_moon) },
                 )
                 // The touch way to close an Essential Tab (the Sidebar Address Bar adds a visible one).
-                DropdownMenuItem(
-                    text = { Text(closeLabel) },
+                SideravenMenuItem(
+                    text = closeLabel,
                     onClick = {
                         menuOpen = false
                         onIntent(SidebarIntent.CloseEssentialTab(essential.url))
                     },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_cross_24) },
                 )
             }
-            DropdownMenuItem(
-                text = { Text(renameLabel) },
+            SideravenMenuItem(
+                text = renameLabel,
                 onClick = {
                     menuOpen = false
                     renaming = true
                 },
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_edit_24) },
             )
-            DropdownMenuItem(
-                text = { Text(unpinLabel) },
+            // The address actions expand in place, so the menu stays short.
+            SideravenMenuExpandableItem(
+                label = stringResource(R.string.sideraven_more),
+                expanded = moreOpen,
+                onToggle = { moreOpen = !moreOpen },
+                icon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_ellipsis_horizontal_24) },
+            )
+            if (moreOpen) {
+                SideravenMenuItem(
+                    text = stringResource(R.string.sideraven_replace_with_current_url),
+                    enabled = !currentUrl.isNullOrBlank() && currentUrl != essential.url,
+                    onClick = {
+                        moreOpen = false
+                        menuOpen = false
+                        currentUrl?.let { onIntent(SidebarIntent.SetEssentialUrl(essential.url, it, currentTitle)) }
+                    },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_link_24) },
+                    indent = SideravenMenuTokens.NestedIndent,
+                )
+                SideravenMenuItem(
+                    text = stringResource(R.string.sideraven_edit_url),
+                    onClick = {
+                        moreOpen = false
+                        menuOpen = false
+                        editingUrl = true
+                    },
+                    leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_edit_24) },
+                    indent = SideravenMenuTokens.NestedIndent,
+                )
+            }
+            SideravenMenuItem(
+                text = unpinLabel,
                 onClick = {
                     menuOpen = false
                     onIntent(SidebarIntent.UnpinEssential(essential.url))
                 },
+                leadingIcon = { SideravenMenuIcon(iconsR.drawable.mozac_ic_pin_slash_24) },
             )
         }
         if (renaming) {
@@ -473,6 +524,16 @@ private fun EssentialTile(
                 onRename = { name ->
                     renaming = false
                     onIntent(SidebarIntent.RenameEssential(essential.url, name))
+                },
+            )
+        }
+        if (editingUrl) {
+            UrlDialog(
+                currentUrl = essential.url,
+                onDismiss = { editingUrl = false },
+                onSave = { url ->
+                    editingUrl = false
+                    onIntent(SidebarIntent.SetEssentialUrl(essential.url, url, null))
                 },
             )
         }

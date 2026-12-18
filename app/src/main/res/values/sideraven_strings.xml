@@ -63,6 +63,9 @@
     <string name="sideraven_full_screen_both">Both</string>
     <string name="sideraven_full_screen_status_summary">Swipe down from the top to see the status bar for a moment</string>
     <string name="sideraven_full_screen_both_summary">Swipe in from the top or bottom edge to see the bars for a moment</string>
+    <string name="sideraven_settings_frame_in_fullscreen">Keep rounded corners in full screen</string>
+    <string name="sideraven_settings_frame_in_fullscreen_summary">The frame stays while the system bars are hidden</string>
+    <string name="sideraven_full_screen_tablets_only">Tablets only</string>
     <string name="sideraven_settings_space_themes">Space themes</string>
     <string name="sideraven_settings_space_themes_summary">Tint the sidebar with each Space\'s colour</string>
     <string name="sideraven_settings_address_swipe_new_tab">Swipe up for a new tab</string>
@@ -74,6 +77,15 @@
     <string name="sideraven_switch_to_normal">Leave private browsing</string>
     <!-- Tab Close Button and accessibility action on a Sidebar tab. -->
     <string name="sideraven_close_tab">Close tab</string>
+    <!-- Split pane header: close this pane's tab, named by its title or URL. -->
+    <string name="sideraven_close_tab_of">Close tab, %1$s</string>
+    <!-- Split pane header: go back or forward in this pane's tab, named by its title or URL. -->
+    <string name="sideraven_address_back_of">Back, %1$s</string>
+    <string name="sideraven_address_forward_of">Forward, %1$s</string>
+    <!-- Split pane header: copy the pane tab's URL to the clipboard. -->
+    <string name="sideraven_copy_link">Copy link</string>
+    <!-- Split pane header: confirmation after copying a pane's link. -->
+    <string name="sideraven_link_copied">Link copied</string>
     <!-- Tab Context Menu and accessibility action: duplicates the tab, history included. -->
     <string name="sideraven_duplicate_tab">Duplicate tab</string>
     <!-- Accessibility actions: the non-gesture alternative to a Tab Drag. -->
@@ -88,6 +100,40 @@
     <!-- Inactive Tabs Section. %d is the number of inactive tabs. -->
     <string name="sideraven_inactive_header">Inactive (%d)</string>
     <string name="sideraven_inactive_close_all">Close all inactive</string>
+    <string name="sideraven_close_all_tabs">Close all tabs</string>
+    <string name="sideraven_split_with_tab">Split with this tab</string>
+    <string name="sideraven_split_below_with_tab">Split below with this tab</string>
+    <string name="sideraven_split_view">Split view</string>
+    <!-- Split View divider: the drag handle's TalkBack name and its spoken resize actions. -->
+    <string name="sideraven_split_divider">Split divider</string>
+    <string name="sideraven_split_move_divider_left">Move divider left</string>
+    <string name="sideraven_split_move_divider_right">Move divider right</string>
+    <string name="sideraven_split_move_divider_up">Move divider up</string>
+    <string name="sideraven_split_move_divider_down">Move divider down</string>
+    <string name="sideraven_split_focus_pane">Focus pane</string>
+    <!-- Split View canvas sliver: focuses the parked pane; %1$s is its title or domain. -->
+    <string name="sideraven_split_focus_pane_of">Focus pane, %1$s</string>
+    <!-- Split View divider menu entries: un-split keeping both tabs, close the focused pane's tab, swap sides. -->
+    <string name="sideraven_split_expand">Expand</string>
+    <string name="sideraven_split_close">Close</string>
+    <string name="sideraven_split_adjust">Adjust</string>
+    <string name="sideraven_split_canvas">Canvas split</string>
+    <string name="sideraven_split_canvas_off">Canvas split, off</string>
+    <string name="sideraven_split_canvas_on">Canvas split, on</string>
+    <string name="sideraven_split_adjust_overlay">Adjust split panes</string>
+    <string name="sideraven_split_add_pane">Add pane</string>
+    <string name="sideraven_split_no_other_tabs">No other tabs in this Space</string>
+    <string name="sideraven_split_pane_target_role">Tab</string>
+    <!-- Split View adjust overlay: snap action descriptions for zones and pane headers. -->
+    <string name="sideraven_split_snap_left">Move pane to the left</string>
+    <string name="sideraven_split_snap_right">Move pane to the right</string>
+    <string name="sideraven_split_snap_top">Move pane to the top</string>
+    <string name="sideraven_split_snap_bottom">Move pane to the bottom</string>
+    <string name="sideraven_split_snap_center">Swap pane in the centre</string>
+    <string name="sideraven_split_snap_top_left">Move pane to the top left</string>
+    <string name="sideraven_split_snap_top_right">Move pane to the top right</string>
+    <string name="sideraven_split_snap_bottom_left">Move pane to the bottom left</string>
+    <string name="sideraven_split_snap_bottom_right">Move pane to the bottom right</string>
     <string name="sideraven_expanded">Expanded</string>
     <string name="sideraven_collapsed">Collapsed</string>
     <string name="sideraven_inactive_show">Show %d inactive tabs</string>
@@ -141,6 +187,9 @@
     <string name="sideraven_settings_sidebar">Sidebar</string>
     <!-- Settings: picks the Sidebar Mode. -->
     <string name="sideraven_settings_sidebar_mode">Sidebar mode</string>
+    <!-- Settings, Mode: skips the icons-only Collapsed mode when cycling modes with the mode button. -->
+    <string name="sideraven_settings_skip_collapsed">Skip Collapsed when cycling modes</string>
+    <string name="sideraven_settings_skip_collapsed_summary">The mode button switches straight between Expanded and Compact.</string>
     <!-- Sidebar Mode names, as Zen desktop names them: Persistent Mode is Expanded, Auto-Hide Mode is Compact. -->
     <string name="sideraven_mode_persistent">Expanded</string>
     <string name="sideraven_mode_collapsed">Collapsed</string>
@@ -196,9 +245,22 @@
         <item quantity="one">Closed 1 tab</item>
         <item quantity="other">Closed %d tabs</item>
     </plurals>
+    <!-- Ticket 12: the shared tab-close undo prompt's context messages and action. -->
+    <string name="sideraven_undo_pane_closed">Pane closed</string>
+    <string name="sideraven_undo_pinned_closed">Pinned tab closed</string>
+    <string name="sideraven_undo_essential_closed">Essential tab closed</string>
+    <plurals name="sideraven_undo_inactive_closed">
+        <item quantity="one">Closed 1 inactive tab</item>
+        <item quantity="other">Closed %d inactive tabs</item>
+    </plurals>
+    <string name="sideraven_undo_action">Undo</string>
     <!-- Rename an Essential or Pinned Tab; an empty name goes back to the page title. -->
     <string name="sideraven_rename">Rename</string>
     <string name="sideraven_rename_hint">Leave empty to use the page title</string>
+    <string name="sideraven_more">More</string>
+    <string name="sideraven_replace_with_current_url">Replace with current URL</string>
+    <string name="sideraven_edit_url">Edit URL</string>
+    <string name="sideraven_edit_url_hint">The address this item opens</string>
     <!-- Folders in a Space's pinned block. -->
     <string name="sideraven_new_folder">New folder</string>
     <string name="sideraven_folder_edit">Edit folder</string>
@@ -285,6 +347,13 @@
     <string name="sideraven_address_unavailable">Unavailable</string>
     <!-- Search Pop-up: the row that opens Fenix's home page instead (new tabs). -->
     <string name="sideraven_search_open_home">Open home page</string>
+    <string name="sideraven_search_website">Search %1$s</string>
+    <string name="sideraven_menu_customise">Customise menu</string>
+    <string name="sideraven_menu_customise_hint">Hold and drag to rearrange. With TalkBack, use the Move actions.</string>
+    <string name="sideraven_menu_customise_done">Done</string>
+    <string name="sideraven_menu_reset_order">Reset order</string>
+    <string name="sideraven_menu_move_earlier">Move earlier</string>
+    <string name="sideraven_menu_move_later">Move later</string>
     <!-- Search Pop-up: the row that navigates directly to address-like text (ticket 53). -->
     <string name="sideraven_search_go_to">Go to %1$s</string>
     <!-- Settings: what New Tab opens. -->
@@ -390,6 +459,26 @@
     <string name="sideraven_group_backup_about">A backup holds your spaces, pinned tabs, folders, Essentials and these settings. It lists the sites you pinned, so keep it private. Open tabs and your Firefox account aren\'t included.</string>
     <string name="sideraven_backup_export">Export to file</string>
     <string name="sideraven_backup_export_summary">Save a backup file</string>
+    <string name="sideraven_group_backup_auto">Automatic backup</string>
+    <string name="sideraven_group_backup_auto_about">Back up automatically to a folder you choose. It runs in the background at most once a day when your data changes and keeps the newest backups.</string>
+    <string name="sideraven_backup_auto_enabled">Automatic backup</string>
+    <string name="sideraven_backup_auto_enabled_summary">Back up once a day when your data changes</string>
+    <string name="sideraven_backup_auto_enabled_summary_off">Off — export manually</string>
+    <string name="sideraven_backup_auto_folder">Backup folder</string>
+    <string name="sideraven_backup_auto_folder_none">Not chosen</string>
+    <string name="sideraven_backup_auto_keep">Backups kept</string>
+    <string name="sideraven_backup_auto_keep_3">3 backups</string>
+    <string name="sideraven_backup_auto_keep_5">5 backups</string>
+    <string name="sideraven_backup_auto_keep_10">10 backups</string>
+    <string name="sideraven_backup_auto_status_none">No backup yet</string>
+    <string name="sideraven_backup_auto_status_last">Last backup: %1$s</string>
+    <string name="sideraven_backup_auto_status_permission">Last backup failed: permission lost for the folder</string>
+    <string name="sideraven_backup_auto_status_folder">Last backup failed: folder not found</string>
+    <string name="sideraven_backup_auto_status_export">Last backup failed: couldn\'t prepare the backup</string>
+    <string name="sideraven_backup_auto_status_write">Last backup failed: couldn\'t write to the folder</string>
+    <string name="sideraven_backup_auto_nudge_off">Automatic backup is off — export a backup or turn it on.</string>
+    <string name="sideraven_backup_auto_nudge_folder">Choose a backup folder to turn on automatic backups.</string>
+    <string name="sideraven_backup_auto_nudge_stale">No recent automatic backup — check the folder or export a backup.</string>
     <string name="sideraven_backup_import">Import from file</string>
     <string name="sideraven_backup_import_summary">Replace your spaces, Essentials and settings with a backup</string>
     <string name="sideraven_backup_import_title">Replace with the backup?</string>
@@ -419,13 +508,13 @@
     <string name="sideraven_settings_frame_summary">Round the page\'s corners beside the sidebar</string>
     <!-- The frame's corner radius (ticket 29): the row's summary shows the value in dp. -->
     <string name="sideraven_settings_corner_radius">Corner radius</string>
-    <string name="sideraven_settings_wallpapers">Transparent bars over wallpapers</string>
-    <string name="sideraven_settings_wallpapers_summary">The bars let the wallpaper show through. Off keeps them solid.</string>
     <string name="sideraven_settings_hide_buttons">Hide the buttons while scrolling</string>
     <string name="sideraven_settings_hide_buttons_summary">The row under the address bar hides while the Tab List scrolls.</string>
+    <string name="sideraven_settings_tab_scrubbing">Fast tab scrubbing</string>
+    <string name="sideraven_settings_tab_scrubbing_summary">Drag along the Tab List\'s inner edge to scrub through tabs and select on release.</string>
     <string name="sideraven_animations_reduced">Reduced</string>
     <string name="sideraven_animations_off">Off</string>
-    <string name="sideraven_settings_haptics_summary">A light buzz when you drag, drop or long-press</string>
+    <string name="sideraven_settings_haptics_summary">A light buzz when you drag, drop, swipe or long-press</string>
     <string name="sideraven_essentials_auto">Automatic</string>
     <string name="sideraven_essentials_three">3</string>
     <string name="sideraven_essentials_four">4</string>
@@ -463,4 +552,14 @@
     <string name="sideraven_app_icon_teal_and_purple">Teal and purple</string>
     <string name="sideraven_app_icon_black_and_white">Black and white</string>
     <string name="sideraven_app_icon_short_hike" translatable="false">A Short Hike</string>
+
+    <!-- First-use coach-mark tips (ticket 35). Draft wording: the owner tunes copy before release. -->
+    <string name="sideraven_tip_split_divider">Drag to resize. Hold the handle for Expand, Close, Adjust. Drag it to an edge to pull a pane out of the split without closing it.</string>
+    <string name="sideraven_tip_divider_menu">Adjust opens the 4-zone overlay to move or swap panes.</string>
+    <string name="sideraven_tip_canvas_sliver">Tap the edge strip to switch pages. Drag it to pan.</string>
+    <string name="sideraven_tip_menu_customise">Tap the pencil to rearrange tiles and rows.</string>
+    <string name="sideraven_tip_tab_scrub">Hold the edge pill, then slide to scrub through tabs. Release to select.</string>
+    <string name="sideraven_tip_got_it">Got it</string>
+    <string name="sideraven_tips_replay">Replay tips</string>
+    <string name="sideraven_tips_replay_summary">Show the first-use tips again</string>
 </resources>

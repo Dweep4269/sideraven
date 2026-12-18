@@ -5,6 +5,7 @@
 package pt.dweep.sideraven.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -88,6 +89,30 @@ class SwipeToCloseMotionTest {
 
         assertEquals(listOf(SidebarIntent.CloseTab("3")), closes())
         assertEquals(1, ticks.count { it == HapticFeedbackType.GestureThresholdActivate })
+        assertEquals(1, ticks.count { it == HapticFeedbackType.Confirm })
+    }
+
+    @Test
+    fun `WHEN a tab is swiped past the threshold and back THEN it disarms with a tick and springs back open`() {
+        show()
+
+        composeRule.onNodeWithContentDescription("Three").performTouchInput {
+            val startX = right - 2f
+            down(Offset(startX, centerY))
+            repeat(10) {
+                moveBy(Offset(-width * 0.08f, 0f), delayMillis = 16)
+            }
+            repeat(10) {
+                moveBy(Offset(width * 0.08f, 0f), delayMillis = 16)
+            }
+            up()
+        }
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(emptyList<SidebarIntent.CloseTab>(), closes())
+        assertEquals(1, ticks.count { it == HapticFeedbackType.GestureThresholdActivate })
+        assertEquals(1, ticks.count { it == HapticFeedbackType.SegmentTick })
+        assertEquals(0, ticks.count { it == HapticFeedbackType.Confirm })
     }
 
     @Test

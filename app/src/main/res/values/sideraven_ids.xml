@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<resources>
+    <!-- Split View divider handle: the custom TalkBack actions to move the divider in steps. -->
+    <item name="sideraven_split_divider_left" type="id" />
+    <item name="sideraven_split_divider_right" type="id" />
+    <!-- Split View rearrange: custom TalkBack actions on a pane header. -->
+    <item name="sideraven_split_snap_left" type="id" />
+    <item name="sideraven_split_snap_right" type="id" />
+    <item name="sideraven_split_snap_top" type="id" />
+    <item name="sideraven_split_snap_bottom" type="id" />
+    <item name="sideraven_split_snap_center" type="id" />
+    <item name="sideraven_split_snap_top_left" type="id" />
+    <item name="sideraven_split_snap_top_right" type="id" />
+    <item name="sideraven_split_snap_bottom_left" type="id" />
+    <item name="sideraven_split_snap_bottom_right" type="id" />
+    <!-- Split View pane header: focus/copy TalkBack actions. -->
+    <item name="sideraven_split_header_focus" type="id" />
+    <item name="sideraven_split_header_copy" type="id" />
+</resources>

@@ -46,13 +46,17 @@ class EssentialsTest {
             loadUrlInTab = { url, tabId -> loaded += url to tabId },
         )
 
-    private fun state(isPrivate: Boolean = false) =
+    private fun state(
+        isPrivate: Boolean = false,
+        sleeping: Set<String> = emptySet(),
+    ) =
         store.state.toSidebarUiState(
             isPrivate = isPrivate,
             tier = SidebarTier.Tablet,
             screen = SidebarScreen.Browser,
             essentials = repository.essentials.value,
             essentialLinks = essentials.linkedTabs.value,
+            sleepingTabIds = sleeping,
         )
 
     @Test
@@ -114,27 +118,39 @@ class EssentialsTest {
     }
 
     @Test
-    fun `WHEN an open Essential is tapped with the default choice THEN it reopens the pinned page in its tab`() {
+    fun `WHEN an open Essential is tapped with the default choice THEN it resumes its tab`() {
+        handler.handle(SidebarIntent.PinTab("mail"), state())
+        store.dispatch(TabListAction.SelectTabAction("news"))
+
+        handler.handle(SidebarIntent.SelectEssential("https://mail.example"), state())
+
+        assertEquals("mail", store.state.selectedTabId)
+        assertTrue(loaded.isEmpty())
+    }
+
+    @Test
+    fun `WHEN a sleeping Essential is tapped THEN it wakes at the pinned page`() {
+        handler.handle(SidebarIntent.PinTab("mail"), state())
+        store.dispatch(ContentAction.UpdateUrlAction("mail", "https://mail.example/inbox/42"))
+        store.dispatch(TabListAction.SelectTabAction("news"))
+
+        handler.handle(SidebarIntent.SelectEssential("https://mail.example"), state(sleeping = setOf("mail")))
+
+        assertEquals("mail", store.state.selectedTabId)
+        assertEquals(listOf("https://mail.example" to "mail"), loaded)
+    }
+
+    @Test
+    fun `WHEN an open Essential is tapped with Reopen chosen THEN it reopens the pinned page in its tab`() {
         handler.handle(SidebarIntent.PinTab("mail"), state())
         store.dispatch(TabListAction.SelectTabAction("news"))
         val before = store.state.tabs.size
 
-        handler.handle(SidebarIntent.SelectEssential("https://mail.example"), state())
+        handler.handle(SidebarIntent.SelectEssential("https://mail.example"), state().copy(essentialTap = PinTapAction.Reopen))
 
         assertEquals(listOf("https://mail.example" to "mail"), loaded)
         assertEquals("mail", store.state.selectedTabId)
         assertEquals(before, store.state.tabs.size)
-    }
-
-    @Test
-    fun `WHEN an open Essential is tapped with Resume chosen THEN it only switches to its tab`() {
-        handler.handle(SidebarIntent.PinTab("mail"), state())
-        store.dispatch(TabListAction.SelectTabAction("news"))
-
-        handler.handle(SidebarIntent.SelectEssential("https://mail.example"), state().copy(essentialTap = PinTapAction.Resume))
-
-        assertEquals("mail", store.state.selectedTabId)
-        assertTrue(loaded.isEmpty())
     }
 
     @Test
@@ -173,6 +189,40 @@ class EssentialsTest {
 
         assertEquals("mail", essentials.linkedTabId("https://mail.example", store.state.tabs))
         assertNull(essentials.linkedTabId("https://news.example/today", store.state.tabs))
+    }
+
+    @Test
+    fun `GIVEN a saved link WHEN tabs restore on a subpage THEN the Essential keeps its tab`() {
+        repository.save(listOf(Essential("https://mail.example", "Mail")))
+        store.dispatch(ContentAction.UpdateUrlAction("mail", "https://mail.example/inbox/42"))
+        val links = MutableStateFlow(mapOf("https://mail.example" to "mail"))
+        val restored = Essentials(repository, links)
+
+        restored.relinkRestoredTabs(store.state.tabs)
+
+        assertEquals("mail", restored.linkedTabId("https://mail.example", store.state.tabs))
+    }
+
+    @Test
+    fun `WHEN an Essential's URL is replaced THEN the record and its link move`() {
+        handler.handle(SidebarIntent.PinTab("mail"), state())
+
+        val replaced = essentials.setUrl("https://mail.example", "https://mail.example/inbox", "Inbox")
+
+        assertTrue(replaced)
+        assertEquals(listOf("https://mail.example/inbox"), repository.essentials.value.map { it.url })
+        assertEquals("Inbox", repository.essentials.value.single().title)
+        assertEquals("mail", essentials.linkedTabs.value["https://mail.example/inbox"])
+        assertNull(essentials.linkedTabs.value["https://mail.example"])
+    }
+
+    @Test
+    fun `WHEN the URL is already another Essential's THEN the replacement is refused`() {
+        repository.save(listOf(Essential("https://mail.example", "Mail"), Essential("https://news.example", "News")))
+
+        assertFalse(essentials.setUrl("https://mail.example", "https://news.example"))
+
+        assertEquals(listOf("https://mail.example", "https://news.example"), repository.essentials.value.map { it.url })
     }
 
     @Test

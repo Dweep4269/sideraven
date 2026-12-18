@@ -23,6 +23,7 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.e2e.SystemInsetsPaddedFragment
 import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.settings.scrollToPreferenceWithHighlight
+import pt.dweep.sideraven.BackupAuto
 import pt.dweep.sideraven.SidebarGate
 import pt.dweep.sideraven.SidebarTier
 import pt.dweep.sideraven.SideravenTour
@@ -61,6 +62,13 @@ class SideravenSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPadded
     // Backup's file pickers; registered with the fragment, used from the Backup screen.
     private val exportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { BackupPreferences.export(requireContext(), it) } }
     private val importFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { BackupPreferences.confirmImport(requireContext(), it) } }
+    private val backupFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let {
+            BackupAuto.chooseFolder(requireContext(), it) {
+                view?.post { if (isResumed) showBackupScreen() }
+            }
+        }
+    }
 
     private val category: SettingsCategory?
         get() =
@@ -74,20 +82,26 @@ class SideravenSettingsFragment : PreferenceFragmentCompat(), SystemInsetsPadded
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext())
     }
 
+    private fun showBackupScreen() {
+        val screen = preferenceScreen ?: return
+        BackupPreferences.install(
+            requireContext(),
+            screen,
+            onExport = { exportFile.launch(BackupPreferences.fileName()) },
+            // Some file managers don't label JSON as such; the file's own contents decide.
+            onImport = { importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+            onChooseFolder = { backupFolder.launch(null) },
+            onAutoChanged = { view?.post { if (isResumed) showBackupScreen() } },
+        )
+    }
+
     override fun onResume() {
         super.onResume()
         val category = category
         showToolbar(getString(category?.title ?: R.string.sideraven_settings_title))
         when (category) {
             null -> SideravenSettings.installMenu(this)
-            SettingsCategory.Backup ->
-                BackupPreferences.install(
-                    requireContext(),
-                    preferenceScreen,
-                    onExport = { exportFile.launch(BackupPreferences.fileName()) },
-                    // Some file managers don't label JSON as such; the file's own contents decide.
-                    onImport = { importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                )
+            SettingsCategory.Backup -> showBackupScreen()
             else -> SideravenSettings.installCategory(this, category)
         }
         // Fenix's settings search opens the category with the row key in `preference_to_scroll_to`.

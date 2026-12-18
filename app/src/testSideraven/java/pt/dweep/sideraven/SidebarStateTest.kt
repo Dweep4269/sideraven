@@ -37,6 +37,50 @@ class SidebarStateTest {
     ) = store.state.toSidebarUiState(isPrivate = isPrivate, tier = tier, screen = screen)
 
     @Test
+    fun `GIVEN the Compact Sidebar is revealed WHEN find opens THEN it steps aside`() {
+        val revealed =
+            store.state.toSidebarUiState(
+                isPrivate = false,
+                tier = SidebarTier.Tablet,
+                screen = SidebarScreen.Browser,
+                chosenMode = SidebarMode.AutoHide,
+                isRevealed = true,
+            )
+        assertTrue(revealed.isVisible)
+
+        val withFind =
+            store.state.toSidebarUiState(
+                isPrivate = false,
+                tier = SidebarTier.Tablet,
+                screen = SidebarScreen.Browser,
+                chosenMode = SidebarMode.AutoHide,
+                isRevealed = true,
+                findBarOpen = true,
+            )
+        assertFalse(withFind.isVisible)
+    }
+
+    @Test
+    fun `GIVEN the Expanded Sidebar WHEN find opens THEN it stays`() {
+        val withFind =
+            store.state.toSidebarUiState(
+                isPrivate = false,
+                tier = SidebarTier.Tablet,
+                screen = SidebarScreen.Browser,
+                chosenMode = SidebarMode.Persistent,
+                findBarOpen = true,
+            )
+        assertTrue(withFind.isVisible)
+    }
+
+    @Test
+    fun `GIVEN the bars are hidden THEN the frame shows only when its switch is on`() {
+        assertFalse(frameShownInFullScreen(FullScreen.Both, frameInFullScreen = false))
+        assertTrue(frameShownInFullScreen(FullScreen.Both, frameInFullScreen = true))
+        assertTrue(frameShownInFullScreen(FullScreen.Off, frameInFullScreen = false))
+    }
+
+    @Test
     fun `THEN the Tab List is newest-first, the reverse of the browser's tab order`() {
         assertEquals(listOf("3", "2", "1"), state().tabs.map { it.id })
         assertEquals(listOf("1", "2", "p1", "3"), store.state.tabs.map { it.id })

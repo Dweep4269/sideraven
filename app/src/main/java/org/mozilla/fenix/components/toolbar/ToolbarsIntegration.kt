@@ -68,6 +68,9 @@ class ToolbarsIntegration(
 
     @VisibleForTesting
     internal fun onKeyboardShown(isKeyboardShown: Boolean) {
+        // SIDERAVEN-HOOK: skip only the showing direction while split drives the toolbar; hiding still resets
+        if (pt.dweep.sideraven.SplitPanes.isDrivingToolbar() && isKeyboardShown) return
+        // SIDERAVEN-HOOK-END
         // Ignore any updates relating to the toolbar if the toolbar should not be visible.
         if (fullScreenFeature()?.isFullScreen == true || webAppHideToolbarFeature()?.shouldToolbarsBeVisible == false) {
             return

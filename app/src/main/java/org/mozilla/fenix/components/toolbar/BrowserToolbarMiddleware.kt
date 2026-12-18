@@ -71,6 +71,8 @@ import mozilla.components.feature.ipprotection.store.IPProtectionAction
 import mozilla.components.feature.ipprotection.store.IPProtectionStore
 import mozilla.components.feature.ipprotection.store.state.Authorized
 import mozilla.components.feature.ipprotection.store.state.ProxyActivation
+import mozilla.components.feature.listentopage.settings.ListenSettings
+import mozilla.components.feature.listentopage.settings.shouldShow
 import mozilla.components.feature.session.SessionUseCases
 import mozilla.components.feature.session.TrackingProtectionUseCases
 import mozilla.components.feature.summarize.R as summariesR
@@ -116,6 +118,7 @@ import org.mozilla.fenix.components.appstate.SupportedMenuNotifications.NotDefau
 import org.mozilla.fenix.components.appstate.snackbar.SnackbarState
 import org.mozilla.fenix.components.menu.MenuAccessPoint
 import org.mozilla.fenix.components.metrics.MetricsUtils
+import org.mozilla.fenix.components.metrics.toSearchAccessPoint
 import org.mozilla.fenix.components.share.ShareSource
 import org.mozilla.fenix.components.toolbar.BrowserToolbarTestTags.SITE_INFO_INSECURE_CONNECTION
 import org.mozilla.fenix.components.toolbar.BrowserToolbarTestTags.SITE_INFO_LOCAL_FILE
@@ -252,6 +255,7 @@ internal object BrowserToolbarTestTags {
  * @param settings [Settings] for accessing user preferences.
  * @param summarizationFeatureSettings Web content summarization settings.
  * @param translationsFeatureSettings Web content translations availability status.
+ * @param listenSettings Listen to Page availability status.
  * @param navController [NavController] to use for navigating to other in-app destinations.
  * @param summarizationNavigator [SummarizationNavigator] used to navigate to the summarization screen.
  * @param browsingModeManager [BrowsingModeManager] for querying the current browsing mode.
@@ -281,6 +285,7 @@ class BrowserToolbarMiddleware(
     private val settings: Settings,
     private val summarizationFeatureSettings: SummarizationFeatureDiscoveryConfiguration,
     private val translationsFeatureSettings: TranslationsEnabledSettings,
+    private val listenSettings: ListenSettings,
     private val navController: NavController,
     private val summarizationNavigator: SummarizationNavigator,
     private val browsingModeManager: BrowsingModeManager,
@@ -343,6 +348,7 @@ class BrowserToolbarMiddleware(
                 observePermissionHighlightsUpdates(store)
                 observeIPProtectionUpdates(store)
                 observeTabReloadCoverUpdates(store)
+                observeListenToPageUpdates(store)
             }
 
             is StartPageActions.SiteInfoClicked -> {
@@ -351,17 +357,26 @@ class BrowserToolbarMiddleware(
             }
 
             is StartPageActions.ProxyActivationAnimationFinished -> {
-                ipProtectionStore.dispatch(IPProtectionAction.ProxyActivationShown)
+                ipProtectionStore.dispatch(IPProtectionAction.ActivationAction.ProxyActivationShown)
                 next(action)
             }
 
             is MenuClicked -> {
+                // SIDERAVEN-HOOK: carry the 3-dot anchor to the Sideraven menu panel
+                val menuAnchor =
+                    pt.dweep.sideraven.ui.menu.SideravenMenuAnchors.toolbarMenuButton(
+                        pt.dweep.sideraven.ui.menu.SideravenMenuAnchors.windowKey(uiContext),
+                    )
                 navController.nav(
                     R.id.browserFragment,
                     when (settings.isMenuCustomizationEnabled) {
                         true ->
                             BrowserFragmentDirections.actionBrowserFragmentToMenuFragment(
-                                accessPoint = MenuAccessPoint.Browser
+                                accessPoint = MenuAccessPoint.Browser,
+                                anchorLeft = menuAnchor?.left ?: -1,
+                                anchorTop = menuAnchor?.top ?: -1,
+                                anchorRight = menuAnchor?.right ?: -1,
+                                anchorBottom = menuAnchor?.bottom ?: -1,
                             )
                         else ->
                             BrowserFragmentDirections.actionGlobalMenuDialogFragment(
@@ -369,6 +384,7 @@ class BrowserToolbarMiddleware(
                             )
                     },
                 )
+                // SIDERAVEN-HOOK-END
 
                 next(action)
             }
@@ -482,6 +498,7 @@ class BrowserToolbarMiddleware(
                 clipboard.extractURL()?.let {
                     val searchEngine = reconcileSelectedEngine()
                     val selectedTabId = browserStore.state.selectedTabId ?: return
+                    val searchAccessPoint = MetricsUtils.Source.ACTION
                     if (it.isUrl() || searchEngine == null) {
                         browserStore.dispatch(
                             ContentAction.UpdateSearchTermsAction(
@@ -497,7 +514,6 @@ class BrowserToolbarMiddleware(
                                 it,
                             )
                         )
-                        val searchAccessPoint = MetricsUtils.Source.ACTION
                         MetricsUtils.recordSearchMetrics(
                             engine = searchEngine,
                             isDefault = true,
@@ -511,6 +527,7 @@ class BrowserToolbarMiddleware(
                         newTab = false,
                         searchEngine = searchEngine,
                         private = browsingModeManager.mode == Private,
+                        accessPoint = searchAccessPoint.toSearchAccessPoint(),
                     )
                 }
                     ?: run {
@@ -1154,6 +1171,16 @@ class BrowserToolbarMiddleware(
         }
     }
 
+    private fun observeListenToPageUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
+        if (!listenSettings.available) return
+        scope.launch {
+            listenSettings.enabled.collect {
+                updateStartPageActions(store)
+                updateEndPageActions(store)
+            }
+        }
+    }
+
     private fun observeTabReloadCoverUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         browserScreenStore.observeWhileActive {
             distinctUntilChangedBy { it.isShowingTabReloadCover }
@@ -1341,7 +1368,7 @@ class BrowserToolbarMiddleware(
 
             ToolbarAction.Menu ->
                 ActionButtonRes(
-                    drawableResId = iconsR.drawable.mozac_ic_ellipsis_vertical_24,
+                    drawableResId = iconsR.drawable.mozac_ic_more_vertical_round_24,
                     contentDescription = R.string.content_description_menu,
                     highlighted =
                         appStore.state.supportedMenuNotifications.filterNot { it == NotDefaultBrowser }.isNotEmpty(),
@@ -1352,14 +1379,14 @@ class BrowserToolbarMiddleware(
                 ActionButtonRes(
                     drawableResId =
                         if (browserScreenStore.state.readerModeStatus.isActive) {
-                            if (settings.listenToPageFeatureFlagEnabled) {
-                                iconsR.drawable.mozac_ic_reader_view_audio_fill_24
+                            if (listenSettings.shouldShow()) {
+                                iconsR.drawable.mozac_ic_reader_view_headphones_fill_24
                             } else {
                                 iconsR.drawable.mozac_ic_reader_view_fill_24
                             }
                         } else {
-                            if (settings.listenToPageFeatureFlagEnabled) {
-                                iconsR.drawable.mozac_ic_reader_view_audio_24
+                            if (listenSettings.shouldShow()) {
+                                iconsR.drawable.mozac_ic_reader_view_headphones_24
                             } else {
                                 iconsR.drawable.mozac_ic_reader_view_24
                             }
@@ -1368,7 +1395,11 @@ class BrowserToolbarMiddleware(
                         if (browserScreenStore.state.readerModeStatus.isActive) {
                             R.string.browser_menu_read_close
                         } else {
-                            R.string.browser_menu_read
+                            if (listenSettings.shouldShow()) {
+                                R.string.browser_menu_read_or_listen
+                            } else {
+                                R.string.browser_menu_read
+                            }
                         },
                     state =
                         if (browserScreenStore.state.readerModeStatus.isActive) {

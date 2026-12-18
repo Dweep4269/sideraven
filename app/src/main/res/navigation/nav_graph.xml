@@ -196,6 +196,40 @@
     <action
         android:id="@+id/action_global_menuDialogFragment"
         app:destination="@id/menu_dialog_graph" />
+    <!-- SIDERAVEN-HOOK: unified 3-dot menu route to menuFragment -->
+    <action
+        android:id="@+id/action_global_menuFragment"
+        app:destination="@id/menu_graph">
+      <argument
+        android:name="accessPoint"
+        app:argType="org.mozilla.fenix.components.menu.MenuAccessPoint" />
+      <argument
+        android:name="customTabSessionId"
+        android:defaultValue="@null"
+        app:nullable="true"
+        app:argType="string" />
+      <argument
+        android:name="isSandboxCustomTab"
+        android:defaultValue="false"
+        app:argType="boolean" />
+      <argument
+        android:name="anchorLeft"
+        android:defaultValue="-1"
+        app:argType="integer" />
+      <argument
+        android:name="anchorTop"
+        android:defaultValue="-1"
+        app:argType="integer" />
+      <argument
+        android:name="anchorRight"
+        android:defaultValue="-1"
+        app:argType="integer" />
+      <argument
+        android:name="anchorBottom"
+        android:defaultValue="-1"
+        app:argType="integer" />
+    </action>
+    <!-- SIDERAVEN-HOOK-END -->
     <action
         android:id="@+id/action_global_trustPanelFragment"
         app:destination="@id/trust_panel_graph" />
@@ -221,6 +255,11 @@
     <action
         android:id="@+id/action_global_protections_dashboard"
         app:destination="@+id/global_protections_dashboard"/>
+
+    <action
+        android:id="@+id/action_global_pairFragment"
+        app:destination="@+id/pairFragment"
+        app:launchSingleTop="true"/>
 
     <fragment
         android:id="@+id/tabManagementFragment"
@@ -469,6 +508,19 @@
         <argument
             android:name="isSandboxCustomTab"
             app:argType="boolean" />
+        <action
+            android:id="@+id/action_externalAppBrowserFragment_to_menuFragment"
+            app:destination="@id/menu_graph">
+            <argument
+                android:name="customTabSessionId"
+                android:defaultValue="@null"
+                app:argType="string"
+                app:nullable="true" />
+            <argument
+                android:name="isSandboxCustomTab"
+                android:defaultValue="false"
+                app:argType="boolean" />
+        </action>
     </fragment>
 
     <fragment
@@ -1136,6 +1188,13 @@
             app:exitAnim="@anim/slide_out_left"
             app:popEnterAnim="@anim/slide_in_left"
             app:popExitAnim="@anim/slide_out_right" />
+        <action
+            android:id="@+id/action_customizationFragment_to_customizeMenuFragment"
+            app:destination="@id/customizeMenuFragment"
+            app:enterAnim="@anim/slide_in_right"
+            app:exitAnim="@anim/slide_out_left"
+            app:popEnterAnim="@anim/slide_in_left"
+            app:popExitAnim="@anim/slide_out_right" />
     </fragment>
     <fragment
         android:id="@+id/privateBrowsingFragment"
@@ -1511,6 +1570,11 @@
             android:id="@+id/searchEngineFragment"
             android:name="org.mozilla.fenix.settings.search.SearchEngineFragment"
             android:label="@string/preferences_search">
+            <argument
+                android:name="preference_to_scroll_to"
+                android:defaultValue="@null"
+                app:argType="string"
+                app:nullable="true" />
             <action
                 android:id="@+id/action_searchEngineFragment_to_defaultEngineFragment"
                 app:destination="@+id/defaultEngineFragment" />
@@ -1859,6 +1923,33 @@
     <argument
       android:name="accessPoint"
       app:argType="org.mozilla.fenix.components.menu.MenuAccessPoint" />
+    <argument
+      android:name="customTabSessionId"
+      android:defaultValue="@null"
+      app:nullable="true"
+      app:argType="string" />
+    <argument
+      android:name="isSandboxCustomTab"
+      android:defaultValue="false"
+      app:argType="boolean" />
+    <!-- SIDERAVEN-HOOK: optional anchor rect for the floating 3-dot panel -->
+    <argument
+      android:name="anchorLeft"
+      android:defaultValue="-1"
+      app:argType="integer" />
+    <argument
+      android:name="anchorTop"
+      android:defaultValue="-1"
+      app:argType="integer" />
+    <argument
+      android:name="anchorRight"
+      android:defaultValue="-1"
+      app:argType="integer" />
+    <argument
+      android:name="anchorBottom"
+      android:defaultValue="-1"
+      app:argType="integer" />
+    <!-- SIDERAVEN-HOOK-END -->
 
     <dialog
       android:id="@+id/menuFragment"
@@ -1866,6 +1957,33 @@
       <argument
         android:name="accessPoint"
         app:argType="org.mozilla.fenix.components.menu.MenuAccessPoint" />
+      <argument
+        android:name="customTabSessionId"
+        android:defaultValue="@null"
+        app:argType="string"
+        app:nullable="true" />
+      <argument
+        android:name="isSandboxCustomTab"
+        android:defaultValue="false"
+        app:argType="boolean" />
+      <!-- SIDERAVEN-HOOK: optional anchor rect for the floating 3-dot panel -->
+      <argument
+        android:name="anchorLeft"
+        android:defaultValue="-1"
+        app:argType="integer" />
+      <argument
+        android:name="anchorTop"
+        android:defaultValue="-1"
+        app:argType="integer" />
+      <argument
+        android:name="anchorRight"
+        android:defaultValue="-1"
+        app:argType="integer" />
+      <argument
+        android:name="anchorBottom"
+        android:defaultValue="-1"
+        app:argType="integer" />
+      <!-- SIDERAVEN-HOOK-END -->
 
       <action
         android:id="@+id/action_menuFragment_to_translationsDialogFragment"
@@ -1886,8 +2004,24 @@
       <action
         android:id="@+id/action_menuFragment_to_loginsListFragment"
         app:destination="@id/savedLogins" />
+
+      <action
+        android:id="@+id/action_menuFragment_to_storiesFragment"
+        app:destination="@id/storiesFragment"
+        app:popUpTo="@id/storiesFragment"
+        app:popUpToInclusive="false"
+        app:launchSingleTop="true" />
+
+      <action
+        android:id="@+id/action_menuFragment_to_customizeMenuFragment"
+        app:destination="@id/customizeMenuFragment" />
     </dialog>
   </navigation>
+
+    <fragment
+      android:id="@+id/customizeMenuFragment"
+      android:name="org.mozilla.fenix.components.menu.compose.customize.CustomizeMenuFragment"
+      android:label="@string/customize_menu" />
 
     <navigation
         android:id="@+id/trust_panel_graph"

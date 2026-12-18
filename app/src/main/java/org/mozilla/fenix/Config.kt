@@ -57,15 +57,21 @@ enum class ReleaseChannel {
 }
 
 object Config {
-    val channel = when (BuildConfig.BUILD_TYPE) {
+    val channel = releaseChannelForBuildType(BuildConfig.BUILD_TYPE)
+}
+
+// SIDERAVEN-HOOK: build-type channel mapping, testable and including the minified dev variant (ticket 38)
+internal fun releaseChannelForBuildType(buildType: String): ReleaseChannel =
+    when (buildType) {
         "debug" -> ReleaseChannel.Debug
         "nightly", "benchmark" -> ReleaseChannel.Nightly
         "beta" -> ReleaseChannel.Beta
         "release" -> ReleaseChannel.Release
         "forkDebug" -> ReleaseChannel.ForkDebug
+        "forkDebugMinified" -> ReleaseChannel.ForkDebug
         "forkRelease" -> ReleaseChannel.ForkRelease
         else -> {
-            throw IllegalStateException("Unknown build type: ${BuildConfig.BUILD_TYPE}")
+            throw IllegalStateException("Unknown build type: $buildType")
         }
     }
-}
+// SIDERAVEN-HOOK-END

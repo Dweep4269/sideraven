@@ -99,8 +99,8 @@ data class SidebarUiState(
     val syncProblem: Boolean = false,
     val zenSyncOn: Boolean = false,
     val desktopSendingOn: Boolean = false,
-    /** What tapping an Essential does (Sideraven Settings): reopen its pinned page, or resume. */
-    val essentialTap: PinTapAction = PinTapAction.Reopen,
+    /** What tapping an Essential does (Sideraven Settings): resume its tab (resetting an unloaded one), or reopen. */
+    val essentialTap: PinTapAction = PinTapAction.Resume,
     /** What tapping a Pinned Tab does (Sideraven Settings). */
     val pinnedTap: PinTapAction = PinTapAction.Resume,
     val address: SidebarAddress? = null,
@@ -117,6 +117,8 @@ data class SidebarUiState(
     val folders: List<SidebarFolder> = emptyList(),
     /** The tab playing media and the media row's controls, or null when nothing plays. */
     val media: SidebarMedia? = null,
+    /** Split View: the group is displayed (one of its pane tabs is selected); otherwise it waits. */
+    val splitDisplayed: Boolean = false,
 ) {
     /**
      * The Sidebar Controls, in order. The row and the Collapsed column draw from this; the column
@@ -135,6 +137,14 @@ data class SidebarUiState(
     }
 }
 
+/** Where a Split View group's link mark joins this row to the rest of its gathered rows (displayed or waiting). */
+enum class SplitConnector {
+    None,
+    Above,
+    Below,
+    Both,
+}
+
 /**
  * One item in the Tab List.
  *
@@ -144,6 +154,9 @@ data class SidebarUiState(
  * @property icon The tab's favicon, if loaded.
  * @property isSelected Whether this tab carries the Active Tab Indicator.
  * @property audio Whether the tab is playing audio, muted, or silent.
+ * @property split Whether this tab belongs to the Split View group (even while the split waits).
+ * @property splitConnector Where the group's link mark joins this row; None when not in a gathered group.
+ * @property splitFocused Whether this row is the Focused Pane of the displayed split.
  */
 data class SidebarTab(
     val id: String,
@@ -154,6 +167,12 @@ data class SidebarTab(
     val audio: TabAudio = TabAudio.None,
     /** Sleeping: Unloaded, or not loaded yet; its page reloads when opened. */
     val sleeping: Boolean = false,
+    /** Split View: this tab is one of the panes (the group stays while the split is hidden). */
+    val split: Boolean = false,
+    /** Split View: where the link mark joins this row; [SplitConnector.None] when not in a gathered group. */
+    val splitConnector: SplitConnector = SplitConnector.None,
+    /** Split View: this row is the Focused Pane of the displayed split. */
+    val splitFocused: Boolean = false,
 )
 
 /**
@@ -231,6 +250,31 @@ internal fun activeOverflow(
 }
 
 /**
+ * Gathers a Split View group's rows so its pane tabs sit together at the first pane's displayed
+ * position, in pane order, while every other row keeps its relative order. A group tab missing
+ * from [tabs] leaves the list unchanged.
+ */
+internal fun <T> gatherSplitGroup(
+    tabs: List<T>,
+    paneIds: List<String>,
+    id: (T) -> String,
+): List<T> {
+    if (paneIds.size < 2) return tabs
+    val byId = tabs.associateBy(id)
+    if (paneIds.any { it !in byId }) return tabs
+    val anchorIndex = tabs.indexOfFirst { id(it) == paneIds[0] }
+    if (anchorIndex < 0) return tabs
+    val group = paneIds.map { byId.getValue(it) }
+    val others = tabs.filter { id(it) !in paneIds }
+    val before = tabs.take(anchorIndex).count { id(it) !in paneIds }
+    return buildList {
+        addAll(others.subList(0, before))
+        addAll(group)
+        addAll(others.subList(before, others.size))
+    }
+}
+
+/**
  * The buttons row's shown fraction after a scroll (ticket 42's rework): 1 shown, 0 gone. The
  * finger's pixels over one row-height shrink or grow it; a still finger keeps it. It never returns
  * on its own at the list's end — only an upward scroll (or reopening) brings it back.
@@ -272,6 +316,8 @@ data class SidebarLook(
     val newTabPosition: NewTabPosition = NewTabPosition.Top,
     /** The buttons row hides while the Tab List scrolls (Sideraven Settings, on by default). */
     val hideButtonsOnScroll: Boolean = true,
+    /** Dragging along the Tab List's inner edge scrubs and selects tabs (ticket 48, on by default). */
+    val tabScrubbing: Boolean = true,
     /** Swiping the Sidebar Address Bar up opens a new tab. */
     val addressSwipeNewTab: Boolean = true,
     /** Swiping the Sidebar Address Bar sideways selects the next or previous tab. */
@@ -537,6 +583,7 @@ data class SidebarEssential(
  * @param tier The current window's Qualifying Device tier.
  * @param screen The screen currently shown.
  * @param chosenMode The user's stored Sidebar Mode choice, if any.
+ * @param skipCollapsedInCycle Whether the Toggle skips Collapsed Mode when cycling (tablet tier).
  * @param isRevealed Whether the Auto-Hide Sidebar has been revealed.
  * @param swipeZoneEnabled The Swipe Zone setting.
  * @param essentials The stored Essentials, in order.
@@ -556,13 +603,17 @@ data class SidebarEssential(
  * @param pinnedLinks Pinned Tab id -> its open tab id.
  * @param mutedTabIds Tabs muted from the Sidebar; Gecko never reports the mute back, so the UI keeps it.
  * @param pinnedIcons Favicons loaded for pinned URLs (used for Ghosts).
+ * @param splitPaneIds The Split View group's pane tabs in order; empty when there is no group.
  */
 fun BrowserState.toSidebarUiState(
     isPrivate: Boolean,
     tier: SidebarTier,
     screen: SidebarScreen,
     chosenMode: SidebarMode? = null,
+    skipCollapsedInCycle: Boolean = false,
     isRevealed: Boolean = false,
+    fullScreen: Boolean = false,
+    findBarOpen: Boolean = false,
     swipeZoneEnabled: Boolean = true,
     essentials: List<Essential> = emptyList(),
     essentialLinks: Map<String, String> = emptyMap(),
@@ -582,6 +633,8 @@ fun BrowserState.toSidebarUiState(
     sidebarSide: SidebarSide = SidebarSide.Left,
     sleepingTabIds: Set<String> = emptySet(),
     mutedTabIds: Set<String> = emptySet(),
+    splitTabIds: Set<String> = emptySet(),
+    splitPaneIds: List<String> = emptyList(),
     foldedSpaces: String = "",
     pinnedLinks: Map<String, String> = emptyMap(),
     pinnedIcons: Map<String, Bitmap> = emptyMap(),
@@ -590,7 +643,9 @@ fun BrowserState.toSidebarUiState(
     desktopTabIcons: Map<String, Bitmap> = emptyMap(),
 ): SidebarUiState {
     val mode = SidebarMode.effective(chosenMode, tier)
-    if (mode == null || !SidebarGate.showsSidebar(tier) || screen == SidebarScreen.Other) return SidebarUiState.Hidden
+    if (mode == null || !SidebarGate.showsSidebar(tier) || screen == SidebarScreen.Other || fullScreen) return SidebarUiState.Hidden
+    // The Compact Sidebar overlays the page; the find bar needs the width while it's open.
+    if (findBarOpen && mode == SidebarMode.AutoHide) return SidebarUiState.Hidden
     // Auto-Hide can lose Fenix's toolbar only while the Sidebar can still be pulled out.
     val revealable = flapEnabled || swipeZoneEnabled
     val layout = SidebarGate.effectiveLayout(addressBarLayout, sidebarShown = true, mode = mode, revealable = revealable)
@@ -609,11 +664,39 @@ fun BrowserState.toSidebarUiState(
             .filterNot { it.id in livePinLinks.values }
             .filter { spacesShown == null || spacesShown.spaceOf(it.id) == spacesShown.current.id }
             .asReversed()
+    val splitIds = splitPaneIds.ifEmpty { splitTabIds.toList() }
     val (inactiveTabs, activeTabs) =
         if (inactiveTabsEnabled && !isPrivate) {
-            listTabs.partition { it.id != selectedTabId && !it.isActive(maxActiveTime, now) }
+            // A Split View group's pane tabs stay in the Tab List, never the Inactive section:
+            // splitting with an old tab from far down the list shows its row straight away instead
+            // of hiding it until the pane is focused.
+            listTabs.partition { it.id != selectedTabId && it.id !in splitIds && !it.isActive(maxActiveTime, now) }
         } else {
             emptyList<TabSessionState>() to listTabs
+        }
+    val splitPresent = splitIds.size >= 2 && splitIds.all { paneId -> tabs.any { it.id == paneId } }
+    val splitShown = splitPresent && selectedTabId != null && selectedTabId in splitIds
+    // The link mark follows the gathered rows whether the split shows or waits; only a group whose
+    // rows are both in the Tab List is gathered.
+    val splitGathered = splitIds.size >= 2 && splitIds.all { paneId -> activeTabs.any { it.id == paneId } }
+    val activeRows =
+        gatherSplitGroup(
+            activeTabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds, splitIds.toSet()) },
+            splitIds,
+        ) { it.id }
+    val displayedTabs =
+        activeRows.map { tab ->
+            val paneIndex = if (tab.split && splitGathered) splitIds.indexOf(tab.id) else -1
+            tab.copy(
+                splitConnector =
+                    when {
+                        paneIndex < 0 -> SplitConnector.None
+                        paneIndex == 0 -> SplitConnector.Below
+                        paneIndex == splitIds.lastIndex -> SplitConnector.Above
+                        else -> SplitConnector.Both
+                    },
+                splitFocused = splitShown && tab.id == selectedTabId,
+            )
         }
 
     val pinnedList =
@@ -662,11 +745,11 @@ fun BrowserState.toSidebarUiState(
         isVisible = true,
         isPrivate = isPrivate,
         // Essential Tabs live in the Essentials Section, never in the Tab List.
-        tabs = activeTabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds) },
+        tabs = displayedTabs,
         inactive =
             inactiveTabs
                 .takeIf { it.isNotEmpty() }
-                ?.let { tabs -> SidebarInactiveSection(tabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds) }, expanded = inactiveExpanded) },
+                ?.let { tabs -> SidebarInactiveSection(tabs.map { it.toSidebarTab(selectedTabId, sleepingTabIds, mutedTabIds, splitIds.toSet()) }, expanded = inactiveExpanded) },
         // Only a synced Space's, never in private browsing (a Local Space has no desktop copy).
         desktopTabs =
             spacesShown?.current?.takeUnless { it.isLocal }
@@ -694,7 +777,7 @@ fun BrowserState.toSidebarUiState(
                 else -> null
             },
         mode = mode,
-        nextMode = SidebarMode.next(mode, tier),
+        nextMode = SidebarMode.next(mode, tier, skipCollapsedInCycle),
         // Auto-Hide reveals over the content; Collapsed Mode does too, for the Inactive Tabs Section.
         isRevealed = (mode == SidebarMode.AutoHide || mode == SidebarMode.Collapsed) && isRevealed,
         // Only in Auto-Hide, only while hidden: elsewhere the whole left edge stays system back.
@@ -739,6 +822,7 @@ fun BrowserState.toSidebarUiState(
                 else -> null
             },
         media = media,
+        splitDisplayed = splitShown,
     )
 }
 
@@ -754,27 +838,41 @@ sealed interface UnloadOthersFrom {
 /**
  * Unload Others: the tabs to put to sleep for [from]: the other normal tabs (the
  * Sidebar state holds the current Space's, in the current Browsing Mode), the other Essential Tabs,
- * or the Space's other Pinned Tabs. Never the pressed one or the tab on screen; Ghosts and
- * sleeping tabs are skipped.
+ * or the Space's other Pinned Tabs. Never the pressed one, the tab on screen, or a Split View
+ * pane tab of any group (displayed or waiting); Ghosts and sleeping tabs are skipped.
  */
 fun unloadOthersTargets(
     state: SidebarUiState,
     from: UnloadOthersFrom,
-): List<String> =
-    when (from) {
+): List<String> {
+    val splitPaneIds = state.allTabs.filter { it.split }.mapTo(mutableSetOf()) { it.id }
+    return when (from) {
         is UnloadOthersFrom.Tab ->
             state.allTabs
-                .filter { it.id != from.tabId && !it.isSelected && !it.sleeping }
+                .filter { it.id != from.tabId && !it.isSelected && !it.sleeping && it.id !in splitPaneIds }
                 .map { it.id }
         is UnloadOthersFrom.Essential ->
             state.essentials
                 .filter { it.url != from.url && !it.isSelected && !it.sleeping }
                 .mapNotNull { it.linkedTabId }
+                .filter { it !in splitPaneIds }
         is UnloadOthersFrom.Pinned ->
             state.pinned
                 .filter { it.id != from.pinId && !it.isSelected && !it.sleeping }
                 .mapNotNull { it.linkedTabId }
+                .filter { it !in splitPaneIds }
     }
+}
+
+/**
+ * Unload Space: every tab of the Space except the one on screen and the Split View pane tabs,
+ * so unloading a Space never dissolves or alters a displayed or waiting split.
+ */
+fun unloadSpaceTargets(
+    tabsInSpace: List<String>,
+    selectedTabId: String?,
+    splitPaneIds: Set<String>,
+): List<String> = tabsInSpace.filter { it != selectedTabId && it !in splitPaneIds }
 
 /** Sleeping: Unloaded and not opened since; the tab on screen never is. */
 private fun TabSessionState.isSleeping(
@@ -786,6 +884,7 @@ private fun TabSessionState.toSidebarTab(
     selectedTabId: String?,
     sleepingTabIds: Set<String>,
     mutedTabIds: Set<String>,
+    splitTabIds: Set<String>,
 ) =
     SidebarTab(
         id = id,
@@ -794,6 +893,7 @@ private fun TabSessionState.toSidebarTab(
         icon = content.icon,
         isSelected = id == selectedTabId,
         sleeping = isSleeping(selectedTabId, sleepingTabIds),
+        split = id in splitTabIds,
         audio =
             mediaSessionState.let { media ->
                 when {
@@ -973,6 +1073,12 @@ sealed interface SidebarIntent {
     /** "Rename" from a Pinned Tab's menu; a null [name] goes back to the page title. */
     data class RenamePinnedTab(val pinId: String, val name: String?) : SidebarIntent
 
+    /** "Replace with current URL" or the Edit URL dialog: the Essential's pinned address becomes [newUrl]. */
+    data class SetEssentialUrl(val url: String, val newUrl: String, val title: String? = null) : SidebarIntent
+
+    /** "Replace with current URL" or the Edit URL dialog: the Pinned Tab's address becomes [newUrl]. */
+    data class SetPinnedUrl(val pinId: String, val newUrl: String, val title: String? = null) : SidebarIntent
+
     /** "New folder" from a Space's menu. */
     data class CreateFolder(val name: String, val icon: String) : SidebarIntent
 
@@ -1027,6 +1133,16 @@ sealed interface SidebarIntent {
     /** Close a Space's Tab List, keeping its Pinned Tabs and the Essentials (with Undo). */
     data class CloseUnpinnedTabs(val spaceId: String) : SidebarIntent
 
+    /** Split View: open [tabId] alongside the current one (or [firstTabId]) in [orientation] (ticket 15, 46). */
+    data class SplitWithTab(
+        val tabId: String,
+        val firstTabId: String? = null,
+        val orientation: SplitOrientation = SplitOrientation.Horizontal,
+    ) : SidebarIntent
+
+    /** Split View: add [tabId] as the third pane of the waiting or displayed split group (ticket 15). */
+    data class AddSplitPane(val tabId: String) : SidebarIntent
+
     /** "Reset to pinned URL" from a Pinned Tab's menu. */
     data class ResetPinnedTab(val pinId: String) : SidebarIntent
 
@@ -1047,8 +1163,10 @@ sealed interface SidebarIntent {
  * @param selectTab Selects a tab by id.
  * @param openNewTab Opens a new tab in the given Browsing Mode (true = private).
  * @param closeTab Removes a tab by id.
- * @param onTabClosed Follow-up after a close (offer undo; leave the browser screen when the
- * Browsing Mode has no tabs left). [wasLastTab] is true when the closed tab was the only one.
+ * @param onTabClosed Follow-up after a close (leave the browser screen when the Browsing Mode
+ * has no tabs left; kept for existing callers). [wasLastTab] is true when the closed tab was the only one.
+ * @param onCloseUndo Offers the one tab-close undo prompt with the closed operation's context and
+ * the split group captured before it closed; unloads never call it.
  * @param setChosenMode Stores the user's Sidebar Mode choice (the Toggle overwrites it).
  * @param setRevealed Reveals or dismisses the Auto-Hide Sidebar.
  * @param duplicateTab Duplicates a tab (history included) and selects the copy.
@@ -1059,6 +1177,8 @@ sealed interface SidebarIntent {
  * @param loadUrlInTab Loads a URL in a given tab.
  * @param switchBrowsingMode Switches Normal/Private (true = to Private).
  * @param moveTab Moves a tab next to another in the browser's tab order.
+ * @param dissolveSplit Dissolves a two-pane split group when a reorder moves one of its rows out.
+ * @param removeSplitPane Removes one pane tab from a three-pane split group without dissolving it.
  * @param toggleMute Mutes or unmutes a tab's media.
  * @param setAnimateModeChanges Whether the next mode change animates (false for keyboard).
  * @param setInactiveExpanded Opens or closes the Inactive Tabs Section (remembered).
@@ -1083,6 +1203,8 @@ sealed interface SidebarIntent {
  * @param toggleFold Folds or unfolds a Space's Pinned Tabs.
  * @param renameEssential Sets or clears an Essential's custom name.
  * @param renamePinnedTab Sets or clears a Pinned Tab's custom name.
+ * @param setEssentialUrl Replaces an Essential's pinned address (and title, when given).
+ * @param setPinnedUrl Replaces a Pinned Tab's address (and title, when given).
  * @param movePinnedTab Moves a Pinned Tab to another's place.
  * @param pinnedToEssentials Turns a Pinned Tab into an Essential; returns the outcome.
  * @param essentialToSpace Turns an Essential into a Pinned Tab of the current Space; returns the outcome.
@@ -1103,6 +1225,7 @@ class SidebarIntentHandler(
     private val openSpaceHome: () -> Unit = { openNewTab(false) },
     private val closeTab: (tabId: String) -> Unit = {},
     private val onTabClosed: (isPrivate: Boolean, wasLastTab: Boolean) -> Unit = { _, _ -> },
+    private val onCloseUndo: (TabCloseUndoInfo) -> Unit = {},
     private val setChosenMode: (SidebarMode) -> Unit = {},
     private val setRevealed: (Boolean) -> Unit = {},
     private val duplicateTab: (tabId: String) -> Unit = {},
@@ -1121,6 +1244,8 @@ class SidebarIntentHandler(
     private val setInactiveExpanded: (Boolean) -> Unit = {},
     private val closeTabs: (tabIds: List<String>) -> Unit = {},
     private val moveEssential: (url: String, toIndex: Int) -> Unit = { _, _ -> },
+    private val dissolveSplit: () -> Unit = {},
+    private val removeSplitPane: (String) -> Unit = { SplitView.removePane(it) },
     private val reactivateTab: (tabId: String) -> Unit = {},
     private val navigation: AddressNavigation = AddressNavigation(),
     private val setAddressBarLayout: (AddressBarLayout) -> Unit = {},
@@ -1141,9 +1266,13 @@ class SidebarIntentHandler(
     private val sleepTabs: (tabIds: List<String>) -> Unit = {},
     private val unloadSpace: (spaceId: String) -> Unit = {},
     private val closeUnpinnedTabs: (spaceId: String) -> Unit = {},
+    private val splitWithTab: (tabId: String, firstTabId: String?, orientation: SplitOrientation) -> Unit = { _, _, _ -> },
+    private val splitAddPane: (tabId: String) -> Unit = {},
     private val toggleFold: (spaceId: String) -> Unit = {},
     private val renameEssential: (url: String, name: String?) -> Unit = { _, _ -> },
     private val renamePinnedTab: (pinId: String, name: String?) -> Unit = { _, _ -> },
+    private val setEssentialUrl: (url: String, newUrl: String, title: String?) -> Unit = { _, _, _ -> },
+    private val setPinnedUrl: (pinId: String, newUrl: String, title: String?) -> Unit = { _, _, _ -> },
     private val folders: FolderActions = FolderActions(),
     private val movePinnedTab: (pinId: String, targetPinId: String) -> Unit = { _, _ -> },
     private val pinnedToEssentials: (pinId: String) -> PinResult = { PinResult.PrivateRefused },
@@ -1181,8 +1310,10 @@ class SidebarIntentHandler(
             SidebarIntent.Share -> sharePage()
             is SidebarIntent.CloseTab -> {
                 val wasLastTab = state.tabs.singleOrNull()?.id == intent.tabId
+                val splitBefore = SplitView.group.value
                 closeTab(intent.tabId)
                 onTabClosed(state.isPrivate, wasLastTab)
+                onCloseUndo(TabCloseUndoInfo(source = TabCloseSource.Tab, isPrivate = state.isPrivate, splitBefore = splitBefore))
             }
             SidebarIntent.ToggleMode -> {
                 setAnimateModeChanges(true)
@@ -1210,7 +1341,12 @@ class SidebarIntentHandler(
                 when {
                     // Private Mode opens its own tab, as before; a closed Essential opens at its URL.
                     linked == null || state.isPrivate -> openEssential(essential.url, state.isPrivate)
-                    // Zen's default: an Essential reopens its pinned page like an app launcher.
+                    // An unloaded (sleeping) tab wakes at the pinned page; a live one resumes where it was.
+                    essential.sleeping -> {
+                        selectTab(linked)
+                        loadUrlInTab(essential.url, linked)
+                    }
+                    // "Reopen the pinned page" stays available as a setting.
                     state.essentialTap == PinTapAction.Reopen -> {
                         loadUrlInTab(essential.url, linked)
                         selectTab(linked)
@@ -1229,7 +1365,18 @@ class SidebarIntentHandler(
             }
             SidebarIntent.SwitchBrowsingMode -> switchBrowsingMode(!state.isPrivate)
             // Moving down on screen = earlier in browser order, so place *before* the target.
-            is SidebarIntent.MoveTab -> moveTab(intent.tabId, intent.targetTabId, !intent.movedDown)
+            is SidebarIntent.MoveTab -> {
+                val group = SplitView.group.value
+                if (SplitView.reorderRemovesPane(group, intent.tabId, intent.targetTabId) && group != null) {
+                    if (state.tabs.firstOrNull { it.isSelected }?.id == intent.tabId) {
+                        SplitView.paneToFocusAfterRemoving(group.paneIds, intent.tabId)?.let(selectTab)
+                    }
+                    removeSplitPane(intent.tabId)
+                } else if (SplitView.reorderDissolves(group, intent.tabId, intent.targetTabId)) {
+                    dissolveSplit()
+                }
+                moveTab(intent.tabId, intent.targetTabId, !intent.movedDown)
+            }
             is SidebarIntent.ToggleMute -> toggleMute(intent.tabId)
             is SidebarIntent.MediaPlayPause -> mediaPlayPause(intent.tabId)
             is SidebarIntent.MediaNext -> mediaNext(intent.tabId)
@@ -1260,7 +1407,19 @@ class SidebarIntentHandler(
                 setRevealed(true)
             }
             SidebarIntent.CloseAllInactive -> {
-                state.inactive?.let { section -> closeTabs(section.tabs.map { it.id }) }
+                val tabIds = state.inactive?.tabs?.map { it.id }.orEmpty()
+                if (tabIds.isNotEmpty()) {
+                    val splitBefore = SplitView.group.value
+                    closeTabs(tabIds)
+                    onCloseUndo(
+                        TabCloseUndoInfo(
+                            source = TabCloseSource.InactiveTabs,
+                            count = tabIds.size,
+                            isPrivate = state.isPrivate,
+                            splitBefore = splitBefore,
+                        ),
+                    )
+                }
                 setInactiveExpanded(false)
             }
             SidebarIntent.Reveal -> if (state.mode == SidebarMode.AutoHide) setRevealed(true)
@@ -1322,9 +1481,11 @@ class SidebarIntentHandler(
             is SidebarIntent.UnpinPinnedTab -> unpinPinnedTab(intent.pinId)
             is SidebarIntent.ClosePinnedTab -> {
                 val tabId = state.pinned.firstOrNull { it.id == intent.pinId }?.linkedTabId ?: return
+                val splitBefore = SplitView.group.value
                 closeTab(tabId)
                 // Undo brings the tab back, still linked to its pin.
                 onTabClosed(false, state.tabs.isEmpty())
+                onCloseUndo(TabCloseUndoInfo(source = TabCloseSource.PinnedTab, splitBefore = splitBefore))
             }
             // Unload puts a tab to sleep; never the tab on screen, which would only reload.
             is SidebarIntent.UnloadPinnedTab ->
@@ -1336,9 +1497,19 @@ class SidebarIntentHandler(
                 state.allTabs.firstOrNull { it.id == intent.tabId }?.takeUnless { it.isSelected }?.let { sleepTabs(listOf(it.id)) }
             is SidebarIntent.UnloadSpace -> unloadSpace(intent.spaceId)
             is SidebarIntent.CloseUnpinnedTabs -> closeUnpinnedTabs(intent.spaceId)
+            is SidebarIntent.SplitWithTab -> {
+                splitWithTab(intent.tabId, intent.firstTabId, intent.orientation)
+                dismissIfRevealed(state)
+            }
+            is SidebarIntent.AddSplitPane -> {
+                splitAddPane(intent.tabId)
+                dismissIfRevealed(state)
+            }
             is SidebarIntent.TogglePinnedFold -> state.currentSpace?.id?.let(toggleFold)
             is SidebarIntent.RenameEssential -> renameEssential(intent.url, intent.name)
             is SidebarIntent.RenamePinnedTab -> renamePinnedTab(intent.pinId, intent.name)
+            is SidebarIntent.SetEssentialUrl -> setEssentialUrl(intent.url, intent.newUrl, intent.title)
+            is SidebarIntent.SetPinnedUrl -> setPinnedUrl(intent.pinId, intent.newUrl, intent.title)
             is SidebarIntent.MovePinnedTab -> movePinnedTab(intent.pinId, intent.targetPinId)
             is SidebarIntent.PinnedToEssentials -> pinnedToEssentials(intent.pinId).takeIf { it != PinResult.Pinned }?.let(onPinRefused)
             is SidebarIntent.EssentialToSpace ->
@@ -1352,8 +1523,16 @@ class SidebarIntentHandler(
             is SidebarIntent.MoveIntoFolder -> folders.moveInto(intent.pinId, intent.folderId)
             is SidebarIntent.CloseEssentialTab -> {
                 val tabId = state.essentials.firstOrNull { it.url == intent.url }?.linkedTabId ?: return
+                val splitBefore = SplitView.group.value
                 closeTab(tabId)
                 onTabClosed(state.isPrivate, state.tabs.isEmpty())
+                onCloseUndo(
+                    TabCloseUndoInfo(
+                        source = TabCloseSource.EssentialTab,
+                        isPrivate = state.isPrivate,
+                        splitBefore = splitBefore,
+                    ),
+                )
             }
             is SidebarIntent.ResetPinnedTab -> {
                 val pin = state.pinned.firstOrNull { it.id == intent.pinId } ?: return
@@ -1367,7 +1546,10 @@ class SidebarIntentHandler(
         }
     }
 
-    /** Makes [spaceId] current and selects its tab (or opens a New Tab there). */
+    /**
+     * Makes [spaceId] current and selects its tab (or opens a New Tab there). Switching Space
+     * keeps a revealed Auto-Hide Sidebar open (reverted from dismissing on every destination).
+     */
     private fun showSpace(
         spaceId: String,
         state: SidebarUiState,
@@ -1379,10 +1561,8 @@ class SidebarIntentHandler(
             // Fenix's home screen doesn't follow the selected tab: leave it for the browser, or
             // the switch only repaints the homepage's continue card (ticket 44).
             showBrowser()
-            dismissIfRevealed(state)
         } else {
             openSpaceHome()
-            dismissIfRevealed(state)
         }
     }
 

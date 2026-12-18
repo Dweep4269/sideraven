@@ -73,9 +73,11 @@
   <string name="home_bookmarks_menu_item_remove">Hiqe</string>
   <!-- About content. %1$s is the name of the app (for example "Firefox"). -->
   <string name="about_content" tools:ignore="BrandUsage">%1$s prodhohet nga Mozilla.</string>
-  <!-- Private Browsing -->
-  <string name="private_browsing_common_myths">Mite të rëndomtë mbi shfletimin privat</string>
-  <!-- Text to be announced by the accessibility service to inform the user that the private browsing mode is currently active. -->
+  <!--
+    Private Browsing
+
+    Text to be announced by the accessibility service to inform the user that the private browsing mode is currently active.
+  -->
   <string name="private_browsing_a11y_session_announcement">Sesion shfletimi privat</string>
   <!--
     True Private Browsing Mode
@@ -141,6 +143,8 @@
   <string name="home_screen_shortcut_open_new_private_tab_2">Skedë e re private</string>
   <!-- Shortcut action to open Passwords screen -->
   <string name="home_screen_shortcut_passwords">Fjalëkalime</string>
+  <!-- Shortcut action to open uninstall survey -->
+  <string name="home_screen_shortcut_uninstall_survey">Të çinstalohet, pse?</string>
   <!--
     Recent Tabs
 
@@ -177,8 +181,20 @@
   <!--
     Browser Fragment
 
-    Content description (not visible, for screen readers etc.): Navigate backward (browsing history)
+    Label for popup button that appears when long-pressing the main menu. Tapping it allows the user to customize the main menu layout.
   -->
+  <string name="customize_menu">Përshtateni menunë</string>
+  <!-- Alert message shown in the "Customize menu" screen when the user tries to hide a menu section which cannot be hidden. -->
+  <string name="customize_menu_cannot_hide_section">S’mund të fshihet kjo ndarje</string>
+  <!-- Title of the dialog shown when resetting the menu to its default layout (removing all user customizations) -->
+  <string name="menu_customize_reset_dialog_title">Të kthehet te menuja parazgjedhje?</string>
+  <!-- Message of the dialog shown when resetting the menu to its default layout (removing all user customizations) -->
+  <string name="menu_customize_reset_dialog_message">Kjo heq përshtatjet dhe s’mund të zhbëhet.</string>
+  <!-- Primary button on the menu reset dialog. Tapping it removes all user customizations. -->
+  <string name="menu_customize_reset_dialog_reset">Riktheje te parazgjedhjet</string>
+  <!-- Secondary button on the menu reset dialog. Tapping it cancels the reset process and preserves all user-made customizations. -->
+  <string name="menu_customize_reset_dialog_cancel">Anuloje</string>
+  <!-- Content description (not visible, for screen readers etc.): Navigate backward (browsing history) -->
   <string name="browser_menu_back">Mbrapsht</string>
   <!-- Content description (not visible, for screen readers etc.): Navigate forward (browsing history) -->
   <string name="browser_menu_forward">Përpara</string>
@@ -259,8 +275,6 @@
   <string name="browser_menu_syncing_paused_caption">Njëkohësimi i ndal</string>
   <!-- Browser menu caption label for an authenticated user -->
   <string name="browser_menu_signed_in_caption">Administroni ç’të kopjeruhet dhe të njëkohësohet</string>
-  <!-- Browser menu label that creates a private tab -->
-  <string name="browser_menu_new_private_tab">Skedë e re private</string>
   <!-- Browser menu label that navigates to the Password screen -->
   <string name="browser_menu_passwords">Fjalëkalime</string>
   <!-- Content description (not visible, for screen readers etc.) for the handle used to drag the main menu at the bottom of the screen. -->
@@ -287,6 +301,8 @@
   <string name="browser_menu_webcompat_reporter_2">Njoftoni për sajt të dëmtuar</string>
   <!-- Browser menu label for adding a tab to a tab group -->
   <string name="browser_menu_add_to_tab_group">Shtoje në grup</string>
+  <!-- Browser menu label for moving a tab to a tab group -->
+  <string name="browser_menu_move_to_tab_group">Shpjere në grup</string>
   <!-- Browser menu label that is displayed when the current page has been translated by the translation feature. -->
   <string name="browser_menu_translated">E përkthyer</string>
   <!-- Browser menu label for the print feature -->
@@ -347,8 +363,12 @@
   <string name="ai_controls_banner_headline">Keni përherë një zgjedhje në %s</string>
   <!-- Link text for learning more about AI controls -->
   <string name="ai_controls_learn_more">Mësoni më tepër</string>
+  <!-- Title for the block AI enhancements toggle -->
+  <string name="ai_controls_block_ai_title">Blloko zgjerime IA</string>
   <!-- Link text to see what AI enhancements are and aren’t included -->
   <string name="ai_controls_see_whats_included">Shihni ç’përfshihet dhe s’përfshihet</string>
+  <!-- Section header for the AI-powered features list -->
+  <string name="ai_controls_ai_powered_features">Veçori të bazuara në IA</string>
   <!-- Title for the translations AI feature toggle -->
   <string name="ai_controls_translations_title">Përkthime</string>
   <!-- Description for the translations AI feature toggle -->
@@ -448,18 +468,6 @@
   <string name="onboarding_preferences_dialog_positive_button">U bë</string>
   <!-- Terms of service onboarding title card label. 'Firefox' intentionally hardcoded here -->
   <string name="onboarding_welcome_to_firefox" tools:ignore="BrandUsage">Mirë se vini në Firefox</string>
-  <!-- Line one of the terms of service onboarding page. %1$s is replaced by an active link, using onboarding_term_of_service_line_one_link_text_2 as text (“Firefox Terms of Use”). -->
-  <string name="onboarding_term_of_service_line_one_2">Duke vazhduar, pajtoheni me %1$s.</string>
-  <!-- Used as text for the link in onboarding_term_of_service_line_one_2. -->
-  <string name="onboarding_term_of_service_line_one_link_text_2" tools:ignore="BrandUsage">Terma Përdorimi Firefox-i</string>
-  <!-- Line two of the terms of service onboarding page. 'Firefox' is intentionally hardcoded. %1$s is replaced by an active link, using onboarding_term_of_service_line_two_link_text as text (“Privacy Notice”). -->
-  <string name="onboarding_term_of_service_line_two_2" tools:ignore="BrandUsage">Firefox-i kujdeset për privatësinë tuaj. Mësoni më tepër te %1$s tona.</string>
-  <!-- Used as text for the link in onboarding_term_of_service_line_two. -->
-  <string name="onboarding_term_of_service_line_two_link_text">Shënim Mbi Privatësinë</string>
-  <!-- Line three of the terms of service onboarding page. 'Firefox' and 'Mozilla' are intentionally hardcoded. %1$s is replaced by an active link using onboarding_term_of_service_line_three_link_text as text (“Manage”). -->
-  <string name="onboarding_term_of_service_line_three" tools:ignore="BrandUsage">Që të ndihmoni të përmirësohet shfletuesi, Firefox-i dërgon te Mozilla të dhëna diagnostikimesh dhe ndërveprimesh. %1$s</string>
-  <!-- Used as text for the link in onboarding_term_of_service_line_three. -->
-  <string name="onboarding_term_of_service_line_three_link_text">Administrojini</string>
   <!-- Terms of use (ToU) onboarding redesign title. -->
   <string name="onboarding_redesign_tou_title" tools:ignore="UnusedResources">Vini në punë shfletuesin përfundimtar për Android</string>
   <!-- Terms of use (ToU) first subheader. -->
@@ -528,7 +536,7 @@
   <!-- "Not now" onboarding button. -->
   <string name="nova_onboarding_negative_button">Jo tani</string>
   <!-- "Skip" onboarding button. -->
-  <string name="nova_onboarding_skip_button" tools:ignore="UnusedResources">Anashkaloje</string>
+  <string name="nova_onboarding_skip_button">Anashkaloje</string>
   <!-- Terms of use (ToU) onboarding title. -->
   <string name="nova_onboarding_tou_title" tools:ignore="UnusedResources">Bëhuni gati të rendi të lirë</string>
   <!-- Terms of use (ToU) onboarding subtitle. -->
@@ -562,20 +570,6 @@
   <string name="nova_onboarding_set_to_default_subtitle">Ne i mbrojmë të dhënat tuaja dhe bllokojmë automatikisht shoqëri për të mos ju spiunuar përmes klikimeve tuaja.</string>
   <!-- "Set to default" onboarding button. -->
   <string name="nova_onboarding_set_to_default_button">Vëre si shfletuesin parazgjedhje</string>
-  <!-- Toolbar selection onboarding title. -->
-  <string name="nova_onboarding_toolbar_selection_title">Zgjidhni shtyllën tuaj të adresave</string>
-  <!-- Toolbar selection onboarding "top" option label. -->
-  <string name="nova_onboarding_toolbar_selection_top_label">Krye</string>
-  <!-- Toolbar selection onboarding "bottom" option label. -->
-  <string name="nova_onboarding_toolbar_selection_bottom_label">Poshtë</string>
-  <!-- Theme selection onboarding title. -->
-  <string name="nova_onboarding_theme_selection_title" tools:ignore="UnusedResources">Zgjidhni temën tuaj</string>
-  <!-- Theme selection onboarding "automatic" option label. -->
-  <string name="nova_onboarding_theme_selection_automatic_label" tools:ignore="UnusedResources">Vetvetiu</string>
-  <!-- Theme selection onboarding "light" option label. -->
-  <string name="nova_onboarding_theme_selection_light_label" tools:ignore="UnusedResources">E çelët</string>
-  <!-- Theme selection onboarding "dark" option label. -->
-  <string name="nova_onboarding_theme_selection_dark_label" tools:ignore="UnusedResources">E errët</string>
   <!-- Sync onboarding title. -->
   <string name="nova_onboarding_sync_title">Vazhdoni menjëherë atje ku e latë</string>
   <!-- Sync onboarding subtitle. -->
@@ -607,12 +601,6 @@
   <string name="nova_onboarding_notifications_subtitle" tools:ignore="BrandUsage,UnusedResources">Zbuloni veçoritë më të reja mbi privatësinë në Firefox, që të jeni përherë i përditësuar rreth se si mund të qëndroni i mbrojtur.</string>
   <!-- Notifications onboarding button. -->
   <string name="nova_onboarding_notifications_button">Aktivizoni njoftimet</string>
-  <!-- "Add search widget" onboarding title. -->
-  <string name="nova_onboarding_add_search_widget_title">Bëjeni çdo kërkim edhe më privat</string>
-  <!-- "Add search widget" onboarding subtitle. 'Firefox' is intentionally hardcoded. -->
-  <string name="nova_onboarding_add_search_widget_subtitle" tools:ignore="BrandUsage">Niseni çdo kërkim nga skena e kreut e telefonit tua dhe dijeni se mbrojtjet e automatizuara të Firefox-it ju mbrojnë krahët.</string>
-  <!-- "Add search widget" onboarding button. 'Firefox' is intentionally hardcoded. -->
-  <string name="nova_onboarding_add_search_widget_button" tools:ignore="BrandUsage">Shtoni “widget” Firefox-i</string>
   <!-- Customize prompt onboarding title. -->
   <string name="nova_onboarding_customize_prompt_title" tools:ignore="UnusedResources">I kollajtë të përshtatesh dhe më privat, me çdo prekje</string>
   <plurals name="nova_onboarding_customize_prompt_body" tools:ignore="UnusedResources">
@@ -652,16 +640,18 @@
   <string name="search_widget_voice">Kërkim zanor</string>
   <!-- Content description (not visible, for screen readers etc.): Button in the search widget that starts a search in a private tab -->
   <string name="search_widget_private_search">Kërkim privat</string>
+  <!-- Widget description in the widget picker screen for the compact search bar widget -->
+  <string name="compact_search_bar_widget_description">Shtyllë kompakte kërkimesh</string>
   <!--
     Preferences
 
-    Title for the settings page
+    Preference category for general settings
   -->
-  <string name="settings">Rregullime</string>
-  <!-- Preference category for general settings -->
   <string name="preferences_category_general">Të përgjithshme</string>
   <!-- Preference category for all links about Fenix -->
   <string name="preferences_category_about">Mbi</string>
+  <!-- Option to set the private browsing mode to use the normal default search engine -->
+  <string name="search_engine_use_default">Përdor të njëjtin motor kërkimesh si në shfletim të zakonshëm</string>
   <!-- Preference for settings related to managing search shortcuts for the quick search menu -->
   <string name="preferences_manage_search_shortcuts_2">Administroni motorë alternativë kërkimesh</string>
   <!-- Summary for preference for settings related to managing search shortcuts for the quick search menu -->
@@ -743,6 +733,8 @@
   <string name="preferences_override_sync_tokenserver">Shërbyes vetjak Sync</string>
   <!-- Preference category for account information -->
   <string name="preferences_category_account">Llogari</string>
+  <!-- Preference category for sync controls. Sync can be translated, it's just short for ”Synchronization” in English. -->
+  <string name="preferences_category_sync_controls">Njëkohësim</string>
   <!-- Preference for changing where the AddressBar is positioned -->
   <string name="preferences_toolbar_2">Vendndodhje shtylle adresash</string>
   <!-- Preference for changing toolbar layout -->
@@ -761,6 +753,8 @@
   <string name="preferences_toolbar_select_shortcut">Përzgjidhni një shkurtore</string>
   <!-- Title of a menu option allowing to change the shortcut button shown in the toolbar -->
   <string name="toolbar_shortcut_menu_edit_option">Përpunoni shkurtore</string>
+  <!-- Preference category for menu customization -->
+  <string name="preferences_menu">Menu</string>
   <!-- Preference for gestures based actions -->
   <string name="preferences_gestures">Gjeste</string>
   <!-- Preference for settings related to visual options -->
@@ -799,6 +793,8 @@
   <string name="preferences_search_synced_tabs">Kërko në skeda të njëkohësuara</string>
   <!-- Preference for account settings -->
   <string name="preferences_account_settings">Rregullime llogarie</string>
+  <!-- Preference for account and sync settings -->
+  <string name="preferences_account_and_sync_settings">Llogari dhe njëkohësim</string>
   <!-- Preference for enabling url autocomplete -->
   <string name="preferences_enable_autocomplete_urls">Vetëplotësim URL-sh</string>
   <!-- Preference title for switch preference to show sponsored Firefox Suggest search suggestions -->
@@ -835,6 +831,8 @@
   <string name="preferences_open_links_in_apps_ask">Pyet para hapjes</string>
   <!-- Preference for open links in third party apps never open in apps option -->
   <string name="preferences_open_links_in_apps_never">Kurrë</string>
+  <!-- Preference category header for media related open links in apps settings -->
+  <string name="preferences_media_category">Media</string>
   <!-- Preference category for file storage. -->
   <string name="preferences_category_file_storage">Depozitim kartelash</string>
   <!-- Preference title for downloads default location. -->
@@ -846,6 +844,8 @@
   <string name="preference_downloads_folder_permission_lost" tools:ignore="UnusedResources">S’keni leje të përdorni këtë dosje. Provoni të zgjidhni një tjetër.</string>
   <!-- Preference title for choosing an app to handle downloads -->
   <string name="preferences_choose_app_for_downloads">Administroni shkarkime me aplikacion tjetër</string>
+  <!-- Message shown when no app is available to let the user pick a download folder. -->
+  <string name="preferences_downloads_no_folder_picker_available">S’arrihet të hapet zgjedhës dosjesh në këtë pajisje.</string>
   <!-- Preference category for deleting or removing downloads -->
   <string name="preferences_category_delete_or_remove_downloads">Fshini ose hiqni shkarkime</string>
   <string name="preferences_downloads_delete_from_device">Fshije prej pajisjes</string>
@@ -869,6 +869,12 @@
   <string name="notifications_allowed_summary">Të lejuar</string>
   <!-- Summary for notification preference indicating notifications are not allowed -->
   <string name="notifications_not_allowed_summary">Nuk lejohen</string>
+  <!-- Preference for local network access / nearby devices in Android 17 -->
+  <string name="preferences_local_network_access">Hyrje Në Rrjet Vendor / Pajisje Atypari</string>
+  <!-- Summary for local network access preference indicating access is allowed -->
+  <string name="local_network_access_allowed_summary">E lejuar</string>
+  <!-- Summary for local network access preference indicating access is not allowed -->
+  <string name="local_network_access_not_allowed_summary">E palejuar</string>
   <!--
     Add-on Permissions
 
@@ -907,6 +913,16 @@
   <string name="customize_addon_collection_user_hint">I zoti i koleksionit (ID Përdoruesi)</string>
   <!-- Toast shown after confirming the custom extension collection configuration -->
   <string name="toast_customize_extension_collection_done">Koleksioni i zgjerimeve u ndryshua. Po dilet nga aplikacioni, për të zbatuar ndryshimet…</string>
+  <!--
+    Add-on removal confirmation dialog
+
+    Title of confirmation dialog. Displayed when uninstalling an extension. %1$s is the name of the extension (for example: Firefox Relay).
+  -->
+  <string name="addon_remove_dialog_title">Të hiqet %1$s?</string>
+  <!-- Primary button on confirmation dialog. Tapping it uninstalls the selected extension. -->
+  <string name="addon_remove_dialog_confirm">Hiqe</string>
+  <!-- Secondary button on confirmation dialog. Tapping cancels the process of uninstalling the extension and closes the dialog window. -->
+  <string name="addon_remove_dialog_cancel">Anuloje</string>
   <!--
     Customize Home
 
@@ -1068,6 +1084,12 @@
   <string name="preferences_sync_now">Njëkohësoje tani</string>
   <!-- Preference category for sync -->
   <string name="preferences_sync_category">Zgjidhni çfarë të njëkohësohet</string>
+  <!-- Preference category for sync controls -->
+  <string name="preferences_category_sync">Të dhëna të njëkohësuara</string>
+  <!-- Preference title for the toggle that allows user to turn sync on or off for the device they are on -->
+  <string name="preferences_enable_sync_title">Njëkohësoje këtë pajisje</string>
+  <!-- Preference summary for the toggle that turns sync on or off for the device, shown when sync is on. -->
+  <string name="preferences_enable_sync_summary_sync_enabled">Të dhënat tuaja janë kopjeruajtur dhe të përdorshme në pajisje të njëkohësuara.</string>
   <!-- Preference for syncing history -->
   <string name="preferences_sync_history">Historik</string>
   <!-- Preference for syncing bookmarks -->
@@ -1186,6 +1208,12 @@
   <!-- Preference for removing FxA account -->
   <string name="preferences_sync_remove_account">Hiqe llogarinë</string>
   <!--
+    Settings sign-in promo card
+
+    Sign-in promo card: Title inviting the user to sign in
+  -->
+  <string name="sign_in_promo_title">Hyni</string>
+  <!--
     Pairing Feature strings
 
     Instructions on how to access pairing
@@ -1269,6 +1297,8 @@
   <string name="library_desktop_bookmarks_unfiled">Faqerojtës të Tjerë</string>
   <!-- Option in Library to open History page -->
   <string name="library_history">Historik</string>
+  <!-- Content description (not visible, for screen readers etc.) for the check mark that replaces a site's icon in History and Recently closed tabs when the item is selected -->
+  <string name="library_item_selected_content_description">E përzgjedhur</string>
   <!-- Settings Page Title -->
   <string name="settings_title">Rregullime</string>
   <!-- Content description (not visible, for screen readers etc.): "Close button for library settings" -->
@@ -1319,6 +1349,8 @@
     Title of preference for tabs management
   -->
   <string name="preferences_tabs">Skeda</string>
+  <!-- Title of preference that allows a user to specify the tab layout -->
+  <string name="preferences_tab_layout">Skemë skedash</string>
   <!-- Option for a list tab view -->
   <string name="tab_view_list">Listë</string>
   <!-- Option for a grid tab view -->
@@ -1363,8 +1395,28 @@
   <string name="opening_screen_last_tab_summary">Hape në skedën e fundit</string>
   <!-- Summary for homepage preference indicating opening the homepage when re-opening the app after four hours of inactivity -->
   <string name="opening_screen_after_four_hours_of_inactivity_summary">Hape në faqen hyrëse pas katër orësh</string>
+  <!--
+    Tab organization
+
+    Category header for the preferences that control how tabs are organized
+  -->
+  <string name="preferences_tab_organization">Sistemim skedash</string>
+  <!-- Title of the preference that allows a user to enable or disable the inactive tabs feature -->
+  <string name="preferences_inactive_tabs_toggle_title">Skeda jo aktive</string>
   <!-- Summary of the preference that allows a user to enable or disable the inactive tabs feature. -->
   <string name="preferences_inactive_tabs_title">Skedat që s’i keni parë gjatë dy javësh, kalohen te ndarja joaktive.</string>
+  <!-- Title of the preference that allows a user to enable or disable the tab groups feature -->
+  <string name="preferences_tab_groups_title">Grupe skedash</string>
+  <!-- Summary of the preference that allows a user to enable or disable the tab groups feature -->
+  <string name="preferences_tab_groups_description">Sistemojini skedat tuaj në grupe që mund t’i emërtoni dhe ruani.</string>
+  <!--
+    Privacy report
+
+    Category header of a preference that allows a user to enable or disable the privacy report feature
+  -->
+  <string name="preferences_privacy_report">Raport privatësie</string>
+  <!-- Title of the privacy report preference that allows a user to enable or disable the feature -->
+  <string name="preferences_privacy_report_title">Aktivizo raport privatësie</string>
   <!--
     Studies
 
@@ -1403,6 +1455,14 @@
     The %1$s will be replaced by the number of opened private tabs
   -->
   <string name="tabs_header_private_tabs_counter_title">Skeda Private të Hapura: %1$s. Prekeni që të ndërroni skeda.</string>
+  <plurals name="tabs_header_tab_group_counter_title">
+    <!--
+      Title for the list of tab groups used by a11y services
+      The %1$d will be replaced by the number of opened tab groups
+    -->
+    <item quantity="one">%1$d grup skedash hapur. Që të këmbeni skeda, prekeni.</item>
+    <item quantity="other">%1$d grupe skedash hapur. Që të këmbeni skeda, prekeni.</item>
+  </plurals>
   <!--
     Title for the list of tabs in the synced tabs used by a11y services
     The %1$s will be replaced by the number of opened synced tabs
@@ -1412,10 +1472,14 @@
   <string name="add_tab">Shtoni skedë</string>
   <!-- Content description (not visible, for screen readers etc.): Add tab button. Adds a news tab when pressed -->
   <string name="add_private_tab">Shtoni skedë private</string>
+  <!-- Content description (not visible, for screen readers etc.): Create tab group button. Opens the create tab group sheet when pressed -->
+  <string name="create_tab_group_content_description">Krijoni grup skedash</string>
   <!-- Text for the tab search bar placeholder -->
   <string name="tab_manager_search_bar_placeholder">Kërkoni te skedat tuaja</string>
   <!-- Text shown in the menu to view recently closed tabs -->
   <string name="tab_tray_menu_recently_closed">Skeda të mbyllura së fundi</string>
+  <!-- Text shown in the menu to select all tabs. -->
+  <string name="tab_tray_menu_select_all_tabs">Përzgjidhe krejt</string>
   <!-- Text shown in the menu to view account settings -->
   <string name="tab_tray_menu_account_settings">Rregullime llogarie</string>
   <!-- Text shown in the menu to view tab settings -->
@@ -1460,8 +1524,6 @@
   <string name="open_tabs_menu">Menu skedash të hapura</string>
   <!-- Content description (not visible, for screen readers etc.): Return to tab manager -->
   <string name="tab_manager_search_bar_back_content_description">Kthehuni te përgjegjës skedash</string>
-  <!-- Open tabs menu item to save tabs to collection -->
-  <string name="tabs_menu_save_to_collection1">Ruaj skeda në koleksion</string>
   <!-- Text for the menu button to delete a collection -->
   <string name="collection_delete">Fshije koleksionin</string>
   <!-- Text for the menu button to rename a collection -->
@@ -1478,6 +1540,12 @@
   <string name="pwa_site_controls_title_private">%1$s (Mënyrë Private)</string>
   <!-- Content description (not visible, for screen readers etc.) for the button to open the Tab Search feature to search through tabs. -->
   <string name="tab_manager_open_tab_search">Hap kërkim skedash</string>
+  <!-- Title for introducing tab groups via an onboarding card shown in the tab manager. -->
+  <string name="tab_group_onboarding_item_title">Krijoni një grup skedash</string>
+  <!-- Description for tab groups onboarding shown in the tab manager when in grid view. -->
+  <string name="tab_group_onboarding_grid_item_description">Që të grupohen, tërhiqni një skedë deri te një tjetër.</string>
+  <!-- Description for tab groups onboarding shown in the tab manager when in list view. -->
+  <string name="tab_group_onboarding_list_item_description">Që të krijohet një grup, përzgjidhni skeda të shumta.</string>
   <!--
     Tab Group
 
@@ -1496,6 +1564,8 @@
   <string name="create_tab_group_name_label">Emër</string>
   <!-- Title for adding more tabs to a tab group. -->
   <string name="add_to_tab_group_title">Shtoje te</string>
+  <!-- Content Description for "New tab group" panel. -->
+  <string name="add_to_new_tab_group_content_description">Shtoni te grup i ri skedash</string>
   <!-- Label for adding to a new tab group. -->
   <string name="add_to_new_tab_group_title">Grup i ri skedash</string>
   <plurals name="tab_group_tabs_count_subtitle">
@@ -1542,8 +1612,18 @@
   <string name="tab_group_three_dot_menu_close">Mbylle</string>
   <!-- Text shown on the Don't Ask Again checkbox button in the Ungroup tab group confirmation dialog. -->
   <string name="ungroup_tab_group_confirmation_dialog_dont_ask_again">Mos pyet sërish</string>
+  <!-- Text shown on the confirm button in the Ungroup tab group confirmation dialog. -->
+  <string name="ungroup_tab_group_confirmation_dialog_confirm">Hiqua grupin</string>
   <!-- Text shown on the cancel button in the Ungroup tab group confirmation dialog. -->
   <string name="ungroup_tab_group_confirmation_dialog_cancel">Anuloje</string>
+  <!-- Custom accessibility action to reorder a tab up rather than dragging. -->
+  <string name="custom_accessibility_action_reorder_tab_up">Ngjite skedën sipër</string>
+  <!-- Custom accessibility action to reorder a tab left rather than dragging. -->
+  <string name="custom_accessibility_action_reorder_tab_left">Shpjere skedën majtas</string>
+  <!-- Custom accessibility action to reorder a tab right rather than dragging. -->
+  <string name="custom_accessibility_action_reorder_tab_right">Shpjere skedën djathtas</string>
+  <!-- Custom accessibility action to reorder a tab down rather than dragging. -->
+  <string name="custom_accessibility_action_reorder_tab_down">Zbrite skedën poshtë</string>
   <!--
     Color labels for tab groups, used for accessibility and selection UI.
 
@@ -1759,6 +1839,8 @@
   <string name="download_search_no_results_found">S’u gjetën përfundime</string>
   <!-- Text for the "Select all" button, which selects all downloaded items in the downloads list. -->
   <string name="download_select_all_items">Përzgjidhe krejt</string>
+  <!-- Shown in the downloads list in place of a website name when a file came from a data: or blob: URL that has no website address. "data" refers to the data: URL scheme. -->
+  <string name="download_item_source_data">(të dhëna)</string>
   <!--
     Downloads Content Type Filters
 
@@ -1797,8 +1879,8 @@
   <string name="webcompat_reporter_label_url">URL</string>
   <!-- The error message of the URL text field when an invalid URL has been entered. -->
   <string name="webcompat_reporter_url_error_invalid">Ju lutemi, jepni një URL të vlefshme</string>
-  <!-- The button text for the cancel button to leave the Web Compat Reporter feature. -->
-  <string name="webcompat_reporter_cancel">Anuloje</string>
+  <!-- The error message of the description when the user selects "Something else" as the reason, but left the description empty or too short. -->
+  <string name="webcompat_reporter_description_error">Ju lutemi, jepni të paktën 10 shenja</string>
   <!-- The button text for the send button to submit the provided form data. -->
   <string name="webcompat_reporter_send_report">Dërgoje njoftimin</string>
   <!-- Text for a snackbar to confirm the successful submission of a WebCompat report. -->
@@ -1807,6 +1889,8 @@
   <string name="webcompat_reporter_preview_report">Bëni Paraparje të Raportimit</string>
   <!-- The title shown at the top of the WebCompat Report preview panel. This appears after the user taps the “Preview” button before sending a report. -->
   <string name="webcompat_reporter_preview_bottom_sheet_header">Paraparje Raportimi</string>
+  <!-- Title for the Edit URL confirmation dialog in the WebCompatReporter -->
+  <string name="webcompat_reporter_edit_url_dialog_title">Përpunoni URL sajti</string>
   <!-- Text shown on the save button for the Edit URL confirmation dialog in the WebCompatReporter. -->
   <string name="webcompat_reporter_edit_url_dialog_save">Ruaje</string>
   <!-- Text shown on the dismiss button for the Edit URL confirmation dialog in the WebCompatReporter. -->
@@ -1829,6 +1913,10 @@
   <string name="webcompat_reporter_reason_account2">S’bëj dot hyrjen, ose regjistrimin</string>
   <!-- Broken site reason text for site asked to turn off ad blocker -->
   <string name="webcompat_reporter_reason_turn_off_adblocker">Sajti kërkoi të aktivizohet bllokuesi i reklamave</string>
+  <!-- Broken site reason text for browser isn’t supported or blocked -->
+  <string name="webcompat_reporter_reason_notsupported_2">Shfletuesi s’mbulohet, ose bllokohet</string>
+  <!-- Broken site reason text for the site being deceptive -->
+  <string name="webcompat_reporter_reason_site_is_deceptive">Ky sajt është i rrejshëm</string>
   <!-- Broken site reason text for something else -->
   <string name="webcompat_reporter_reason_other">Diçka tjetër</string>
   <!--
@@ -1978,6 +2066,8 @@
   <string name="bookmark_import_bookmarks_button_content_description">Importoje prej kartele</string>
   <!-- Title for the bookmark list empty state -->
   <string name="bookmark_empty_list_title">Ende pa faqerojtës</string>
+  <!-- Title for the bookmark list empty state at the root level. -->
+  <string name="bookmark_empty_list_root_title">Mbajini tok krejt faqerojtësit tuaj të parapëlqyer</string>
   <!-- Bookmark screen folder description. %s is the count of bookmark folder children -->
   <string name="bookmarks_folder_description">Faqerojtës në dosje: %s</string>
   <!-- Text for the button to navigate to sync authentication -->
@@ -2165,6 +2255,8 @@
   <string name="qr_code_display_close">Mbylle</string>
   <!-- Label for the download button on the QR code display screen -->
   <string name="qr_code_display_download">Shkarkoje</string>
+  <!-- Toast shown when saving the QR code to Downloads fails -->
+  <string name="qr_code_download_failure">S’u arrit të ruhej kodi QR</string>
   <!-- Sub-header in the dialog to share a link to an app from the full list -->
   <string name="share_link_all_apps_subheader">Krejt veprimet</string>
   <!-- Sub-header in the dialog to share a link to an app from the most-recent sorted list -->
@@ -2181,6 +2273,8 @@
   <string name="sync_reconnect">Rilidhu për Njëkohësim</string>
   <!-- Label for the button in the share dialog that sends the tab to the selected sync devices -->
   <string name="sync_send_to_selected_devices">Dërgoje</string>
+  <!-- Content description announced when a device is selected in the share dialog -->
+  <string name="send_to_devices_device_selected_content_description">E përzgjedhur</string>
   <!-- Text displayed when sync is offline and cannot be accessed -->
   <string name="sync_offline">Jo në linjë</string>
   <!-- An option to connect additional devices -->
@@ -2271,6 +2365,8 @@
   <string name="snackbar_private_tab_closed">Skeda private u mbyll</string>
   <!-- Text shown in snackbar to undo deleting a tab, top site or collection -->
   <string name="snackbar_deleted_undo">ZHBËJE</string>
+  <!-- Button text displayed with a confirmation message when the user adds or moves a page to a tab group. Tapping it displays the tab group. -->
+  <string name="snackbar_action_view">Shiheni</string>
   <!--
     QR code scanner prompt which appears after scanning a code, but before navigating to it
     %1$s is the name of the app (for example "Firefox"), %2$s is the URL or text scanned
@@ -2284,8 +2380,6 @@
   <string name="qr_scanner_dialog_invalid">Adresë Web jo e vlefshme.</string>
   <!-- QR code scanner prompt dialog positive option when there is an error -->
   <string name="qr_scanner_dialog_invalid_ok">OK</string>
-  <!-- Tab collection deletion prompt dialog message. %1$s is the collection name. -->
-  <string name="tab_collection_dialog_message">Jeni i sigurt se doni të fshihet %1$s?</string>
   <!-- Sample text for accessibility font size -->
   <string name="accessibility_text_size_sample_text_1">Ky është një shembull teksti. Gjendet këtu për të treguar se si do të duket teksti, kur zmadhoni ose zvogëloni madhësinë përmes këtij rregullimi.</string>
   <!-- Summary for Accessibility Text Size Scaling Preference -->
@@ -2391,6 +2485,8 @@
   <string name="sign_in_create_account_text" tools:ignore="BrandUsage"><![CDATA[Pa llogari? <u>Krijoni një të tillë</u> që të njëkohësoni Firefox-in mes pajisjesh.]]></string>
   <!-- Text shown in confirmation dialog to sign out of account. %s is the name of the app (for example "Firefox"). -->
   <string name="sign_out_confirmation_message_2">%s-i do të reshtë së njëkohësuari me llogarinë tuaj, por nuk do të fshihet ndonjë nga të dhënat e shfletimeve tuaja në këtë pajisje.</string>
+  <!-- Title of the confirmation dialog shown when the user signs out of their account -->
+  <string name="sign_out_dialog_title">Të dilet nga llogaria juaj?</string>
   <!-- Text for the primary action button of the confirmation dialog shown when the user signs out of their account -->
   <string name="sign_out_dialog_confirm_button">Dilni</string>
   <!-- Option to continue signing out of account shown in confirmation dialog to sign out of account -->
@@ -2806,6 +2902,8 @@
   <string name="ip_protection_toggle_label">VPN</string>
   <!-- Content description for the browser VPN settings screen top bar back button -->
   <string name="ip_protection_navigate_back_button_content_description">Shko mbrapsht</string>
+  <!-- Headline for the browser VPN promo card. %s is the name of the app (for example "Firefox"). -->
+  <string name="ip_protection_promo_headline">VPN e brendshme e %s-it</string>
   <!-- Link text that opens additional information about the browser VPN -->
   <string name="ip_protection_learn_more">Mësoni më tepër</string>
   <!-- Label for the monthly data allowance section on the browser VPN settings screen -->
@@ -2828,10 +2926,20 @@
   <string name="ip_protection_menu_try_vpn_cta">Provojeni falas</string>
   <!-- Content description for the chevron button that opens the browser VPN settings screen -->
   <string name="ip_protection_navigate_settings">Hap rregullime VPN-je</string>
+  <!-- Label shown next to the browser protection icon in the address bar when the browser VPN is active -->
+  <string name="ip_protection_toolbar_pill_label">VPN on</string>
+  <!-- Accessibility description for the browser VPN pill in the address bar when the VPN has been activated -->
+  <string name="ip_protection_toolbar_pill_description">VPN-ja është aktive.</string>
+  <!-- Label shown next to the browser protection icon in the address bar when the browser VPN turns off -->
+  <string name="ip_protection_toolbar_pill_label_off">VPN off</string>
+  <!-- Accessibility description for the browser VPN pill in the address bar when the VPN has turned off -->
+  <string name="ip_protection_toolbar_pill_description_off">VPN-ja s’është aktive.</string>
   <!-- Label for the button that starts the browser VPN authentication or authorization flow on the settings screen -->
   <string name="ip_protection_get_started">Fillojani</string>
   <!-- Label for the "connecting" state of the button that starts the browser VPN authentication or authorization flow on the settings screen -->
   <string name="ip_protection_connecting">Po lidhet…</string>
+  <!-- Headline for the browser VPN onboarding card. %s is the name of the app (for example "Firefox"). -->
+  <string name="ip_protection_onboarding_card_headline">Provoni VPN-në e brendshme të %s-it</string>
   <!-- Used as text for a link in ip_protection_onboarding_body. Make sure to adapt capitalization if the link is in the middle of the sentence. -->
   <string name="ip_protection_onboarding_body_link">Shfletoni me mbrojtje ekstra</string>
   <!-- Used as text for a link in ip_protection_onboarding_body. Make sure to adapt capitalization if the link is in the middle of the sentence. -->
@@ -2846,6 +2954,14 @@
   <string name="ip_protection_recommended_location" tools:ignore="UnusedResources">E rekomanduar</string>
   <!-- Label for the button that takes the user to get the standalone Mozilla VPN product. -->
   <string name="ip_protection_mozilla_vpn_upsell_button" tools:ignore="UnusedResources,BrandUsage">Merrni Mozilla VPN</string>
+  <!-- Title for the browser VPN location picker screen. -->
+  <string name="ip_protection_location_picker_title" tools:ignore="UnusedResources">Zgjidhni vendndodhje VPN-je</string>
+  <!-- Description for what it means to use the Recommended setting and let the app automatically pick the best server location. -->
+  <string name="ip_protection_location_fastest_description" tools:ignore="BrandUsage">Firefox-i gjen vendndodhjen më të shpejtë</string>
+  <!-- Title for the browser VPN location selection screen (displayed in the app bar) -->
+  <string name="ip_protection_locations_title">Zgjidhni vendndodhje VPN-je</string>
+  <!-- Content description for the browser VPN location selection screen top bar back button -->
+  <string name="ip_protection_locations_navigate_back_button_content_description">Shko mbrapsht</string>
   <!--
     Autofill
 
@@ -2926,6 +3042,10 @@
   <string name="credit_cards_warning_dialog_set_up_now">Ujdiseni tani</string>
   <!-- Negative button to ignore warning dialog if users have no device authentication set up -->
   <string name="credit_cards_warning_dialog_later">Më vonë</string>
+  <!-- Primary button on the dialog shown on Android Automotive OS (in cars). Tapping it directs users to the device settings to set up a device lock -->
+  <string name="automotive_authentication_setup_dialog_set_up_now">Ujdiseni tani</string>
+  <!-- Secondary button of the dialog shown on Android Automotive OS (in cars). Tapping closes the dialogue and cancels the action that triggered the dialogue. -->
+  <string name="automotive_authentication_setup_dialog_cancel">Anuloje</string>
   <!-- Title of PIN verification dialog to direct users to re-enter their device credentials to access their credit cards -->
   <string name="credit_cards_biometric_prompt_message_pin">Shkyçni pajisjen tuaj</string>
   <!-- Message displayed in biometric prompt for authentication, before allowing users to use their stored payment method information -->
@@ -3066,10 +3186,6 @@
   <string name="browser_menu_remove_from_shortcuts">Hiqe prej shkurtoresh</string>
   <!-- Message in delete confirmation dialog for password -->
   <string name="login_deletion_confirmation_2">Jeni i sigurt se doni të fshihet ky fjalëkalim?</string>
-  <!-- Positive action of a dialog asking to delete -->
-  <string name="dialog_delete_positive">Fshije</string>
-  <!-- Negative action of a dialog asking to delete login -->
-  <string name="dialog_delete_negative">Anuloje</string>
   <!-- The page title for editing a saved password. -->
   <string name="edit_2">Përpunoni fjalëkalimin</string>
   <!-- The page title for adding new password. -->
@@ -3139,6 +3255,8 @@
   <string name="homepage_shortcuts_show_less">Shfaq më pak</string>
   <!-- Label for the "Add shortcut" button displayed as a tile. -->
   <string name="homepage_shortcuts_add_shortcut">Shtoni shkurtore</string>
+  <!-- Title for the "Add to homepage" bottom sheet. -->
+  <string name="homepage_shortcuts_add_to_homepage">Shtoje te faqe hyrëse</string>
   <!-- Label for the "Add website" button in the "Add to homepage" bottom sheet. -->
   <string name="homepage_shortcuts_add_website">Shtoni sajt</string>
   <!-- Title text for the "Enter a Website URL" dialog for adding a shortcut. -->
@@ -3369,6 +3487,8 @@
   <string name="translation_settings_download_language">Shkarko gjuhë</string>
   <!-- Toggle switch title and description for the translation settings control. -->
   <string name="translation_settings_control_title">Përkthime</string>
+  <!-- Description for the translation settings toggle switch. -->
+  <string name="translation_settings_control_description">Krejt përkthimet mbeten private në pajisjen tuaj.</string>
   <!-- Clickable text for the translations settings item that links to a website. -->
   <string name="translation_settings_control_learn_more">Mësoni më tepër</string>
   <!--
@@ -3543,17 +3663,16 @@
   <string name="protection_panel_etp_toggle_enabled_description_2">Nëse diçka duket se nuk punon në këtë sajt, provoni ta çaktivizoni.</string>
   <!-- Description text for the Enhanced Tracking Protection toggle when tracking protection is disabled. -->
   <string name="protection_panel_etp_toggle_disabled_description_2">Aktivizimi i mbrojtjes nga gjurmimet është i rekomanduar.</string>
-  <!--
-    Text for displaying the total number of trackers blocked in the protection panel.
-    %d is a placeholder for the number of trackers blocked.
-  -->
-  <string name="protection_panel_num_trackers_blocked">Gjurmues të bllokuar: %d</string>
   <!-- Text for when tracking protection is disabled and no trackers are blocked. -->
   <string name="protection_panel_etp_disabled_no_trackers_blocked">Gjurmuesit s’janë të bllokuar</string>
   <!-- Link text to navigate to privacy and security settings from the protection panel. -->
   <string name="protection_panel_privacy_and_security_settings_2">Rregullime Privatësie</string>
   <!-- Title text for the protection panel permissions section. -->
   <string name="protection_panel_permissions_title">Leje</string>
+  <!-- Certificate panel - Title of the section that contains the website's certificate information (issued to, issued by, etc.) as verified by Firefox (thus guaranteeing the HTTPS connection is secure) -->
+  <string name="certificate_details_panel_secure_connection_title">Lidhje e siguruar</string>
+  <!-- Certificate panel - Label for the organization, locality and country the website's certificate was issued to -->
+  <string name="certificate_details_panel_issued_to_label">Dëshmi lëshuar për:</string>
   <!--
     Description text for a dialog confirming whether the user wants to delete all data for current site.
     %s is a placeholder for the base domain of website.
@@ -3697,6 +3816,14 @@
   <string name="microsurvey_sync_title" tools:ignore="BrandUsage,UnusedResources">Sa të kënaqur jeni nga funksionimi i njëkohësimit në Firefox?</string>
   <!-- Text shown in the survey title for 'describe your experience so far' microsurvey. Note: The word "Firefox" should NOT be translated. -->
   <string name="microsurvey_describe_your_experience_title" tools:ignore="BrandUsage,UnusedResources">Ndihmonani të përmirësojmë Firefox-in. CiIa e përshkruan më mirë rastin tuaj deri tani?</string>
+  <!-- Uninstall survey answer option -->
+  <string name="uninstall_survey_option_2_v2">Sajtet s’funksionojnë si duhet</string>
+  <!-- Uninstall survey answer option -->
+  <string name="uninstall_survey_option_3_v2">Mungojnë veçori që më duhen</string>
+  <!-- Uninstall survey answer option -->
+  <string name="uninstall_survey_option_6_v2">Shqetësime privatësie, ose sigurie</string>
+  <!-- Button label shown at the bottom of the uninstall survey -->
+  <string name="uninstall_survey_button_label">Parashtro përshtypjet dhe çinstaloje</string>
   <!--
     Accessibility
 
@@ -4039,6 +4166,31 @@
   <string name="terms_of_use_prompt_body_line_two_alternative" tools:ignore="UnusedResources">Mund të mësoni më tepër %1$s.</string>
   <!-- Link text for terms_of_use_prompt_body_line_two_alternative that links to a site with more information about the Terms of Use -->
   <string name="terms_of_use_prompt_body_line_two_alternative_link" tools:ignore="UnusedResources">këtu</string>
+  <!-- Label shown on the sports widget match status badge when a match has been suspended after it started. -->
+  <string name="wrex_widget_match_suspended">E pezulluar</string>
+  <!-- Label shown on the sports widget match status badge when a match has been postponed to a later date. -->
+  <string name="wrex_widget_match_postponed">E shtyrë</string>
+  <!-- Sports widget action label to refresh match data after an error. -->
+  <string name="wrex_widget_error_refresh">Rifreskoje</string>
+  <!-- Sports widget menu item to view the team's match results. -->
+  <string name="wrex_widget_results">Përfundime</string>
+  <!-- Sports widget menu item to view the league standings table. -->
+  <string name="wrex_widget_standings">Klasifikime</string>
+  <!-- Sports widget menu item to browse the team's wallpapers. -->
+  <string name="wrex_widget_wallpapers">Sfonde</string>
+  <!-- Sports widget menu item to remove the widget from the homepage. -->
+  <string name="wrex_widget_remove_widget">Hiqe Widget-in</string>
+  <!-- Sports widget match status label shown during penalties of a match. -->
+  <string name="wrex_widget_match_penalties">Njëmbëdhjetëmetërsha</string>
+  <!-- Content description (for accessibility, not displayed) for the overflow (more options) menu button on the sports widget card. -->
+  <string name="wrex_widget_more_options_content_description">Më tepër mundësi</string>
+  <!--
+    Content description (for accessibility, not displayed) announcing a soccer match.
+    %1$s is the home team name, %2$s is the away team name, %3$s is trailing context
+    (e.g. formatted score "1 - 2 (Full time)", upcoming match info "Jun 19 5:00 PM",
+    or a match status like "Full time").
+  -->
+  <string name="wrex_widget_match_content_description">%1$s kundër %2$s, %3$s</string>
   <!--
     Privacy notice homepage banner
 
@@ -4059,6 +4211,12 @@
   <string name="collections_migration_homepage_banner_title">Koleksionet tanimë janë grupe</string>
   <!-- Message shown on the collections to tab groups migration card on the homepage. -->
   <string name="collections_migration_homepage_card_message">Ka një rrugë më të thjeshtë për t’i mbajtur të sistemuara skedat tuaja</string>
+  <!-- Content description (not visible, for screen readers etc.) for the button that dismisses the collections to tab groups migration card. -->
+  <string name="collections_migration_card_close_button_content_description">Mbylle</string>
+  <!-- Image context menu entry that sends the long-pressed image to Google Lens -->
+  <string name="context_menu_open_image_with_google_lens">Kërkoni me Google Lens</string>
+  <!-- Toast shown when the user denies the camera permission requested by the Lens camera screen -->
+  <string name="lens_camera_permission_denied">Leje e mohuar</string>
   <!--
     Title shown at the top of the camera screen, next to the close button, telling the
     user that the camera is being used to scan a QR code.
@@ -4066,9 +4224,15 @@
   <string name="lens_camera_title_qr">Kod QR</string>
   <!-- Content description for the QR scanner half of the camera mode toggle -->
   <string name="lens_camera_mode_qr">Skanues QR-esh</string>
-  <!-- Button shown under an image picked from the gallery while it is being sent to Google Lens. Tapping it stops the search and returns to the camera. -->
+  <!-- Toast shown when the user picks an image from the gallery in QR mode but no QR code is found in it -->
+  <string name="lens_camera_qr_no_code_found">Te figura s’u gjet kod QR</string>
+  <!-- Button shown under an image picked from the gallery or taken with the camera while it is being sent to Google Lens. Tapping it stops the search and returns to the camera. -->
   <string name="lens_camera_loading_cancel_button">Anuloje</string>
-  <!-- Action in the snackbar shown when an image picked from the gallery could not be searched with Google Lens. Tapping it searches the same image again. -->
+  <!-- Snackbar message shown when an image picked from the gallery or taken with the camera could not be opened or read, so it was never sent to Google Lens. Shown after returning to the camera. -->
+  <string name="lens_camera_image_load_failed_v2">S’u ngarkua dot kjo figurë.</string>
+  <!-- Snackbar message shown when an image picked from the gallery could not be opened or read, so it was never sent to Google Lens. Shown after returning to the camera. -->
+  <string name="lens_camera_image_load_failed">S’u ngarkua dot kjo figurë. Provoni një tjetër.</string>
+  <!-- Action in the snackbar shown when an image picked from the gallery or taken with the camera could not be searched with Google Lens. Tapping it searches the same image again. -->
   <string name="lens_camera_upload_failed_retry_button">Riprovoni</string>
   <!-- Button in the first-run Google Lens bottom sheet that dismisses it and starts the camera -->
   <string name="lens_opt_out_try_it_now_button">Provojeni tani</string>
@@ -4083,6 +4247,8 @@
     in English.
   -->
   <string name="firefox_labs_title" tools:ignore="BrandUsage">Firefox Labs</string>
+  <!-- Banner title text on the Firefox Labs screen. -->
+  <string name="firefox_labs_banner_title_2">Provoni veçoritë tona eksperimentale!</string>
   <!-- Button text on the Firefox Labs screen for restoring all toggles back to the default settings. The button will turn off any experimental features. -->
   <string name="firefox_labs_restore_default_button_text">Rikthe parazgjedhjet</string>
   <!-- The title used in a confirmation dialog on the Firefox Labs screen when toggling "on" or "off" an experimental feature that requires a restart. -->
@@ -4101,6 +4267,12 @@
   <string name="firefox_labs_feature_disable_dialog_message">Që të çaktivizohet kjo veçori, rinisni %s.</string>
   <!-- Title of the Firefox Labs Sandboxing experiment. -->
   <string name="firefox_labs_website_isolation_title" tools:ignore="UnusedResources">Izolim sajti</string>
+  <!--
+    PDF viewer toolbar and buttons
+
+    Content description for accessibility (used by screen readers): Description for the button that triggers the start of a signature workflow on the PDF displayed on the screen.
+  -->
+  <string name="pdf_tools_sign_content_description_2">Shtoni një nënshkrim</string>
   <!-- Content description for accessibility (used by screen readers): Description of the button that downloads the PDF displayed on the screen to the user's device. -->
   <string name="pdf_tools_download_content_description">Shkarkojeni si PDF</string>
   <!--
@@ -4113,6 +4285,8 @@
   <string name="pdf_tools_signature_clear_button">Spastroje</string>
   <!-- The text for the button that adds the signature the user has typed to the PDF. -->
   <string name="pdf_tools_signature_add_button">Shtoje</string>
-  <!-- Content description for media player displayed in Reader Mode when the Listen to Page (Read Aloud) feature is selected -->
+  <!-- Content description for the button in the reader view panel that turns on the Listen to Page feature (playback of content begins when button is pressed) -->
+  <string name="reader_mode_panel_listen_content_description">Lexim Me Zë</string>
+  <!-- Content description for media player displayed in Reader view when the Listen to Page (Read Aloud) feature is selected -->
   <string name="reader_mode_panel_media_player_content_description">Lojtës Mediash</string>
 </resources>

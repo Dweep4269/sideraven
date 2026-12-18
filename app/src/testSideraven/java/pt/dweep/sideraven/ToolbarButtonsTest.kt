@@ -26,7 +26,7 @@ class ToolbarButtonsTest {
 
     @After
     fun reset() {
-        SidebarGate.sidebarSurface.value = null
+        SidebarGate.sidebarFrame.value = null
     }
 
     @Test
@@ -72,15 +72,19 @@ class ToolbarButtonsTest {
     }
 
     @Test
-    fun `GIVEN a Sidebar shown THEN the toolbar takes its surface colour, and otherwise keeps Fenix's`() {
+    fun `GIVEN a Sidebar shown THEN the toolbar takes the frame colour at its position, and otherwise keeps Fenix's`() {
         val fenix = lightColorScheme(surface = Color.White)
         var surface = Color.Unspecified
         composeRule.setContent { surface = SidebarToolbarColors.scheme(fenix).surface }
         assertEquals(Color.White, surface)
 
-        SidebarGate.sidebarSurface.value = Color.DarkGray.toArgb()
+        SidebarGate.sidebarFrame.value =
+            SidebarFrameColors(top = Color.Red.toArgb(), bottom = Color.DarkGray.toArgb())
         composeRule.waitForIdle()
+        assertEquals(Color.Red, surface)
 
-        assertEquals(Color.DarkGray, surface)
+        SidebarGate.sidebarFrame.value = null
+        composeRule.waitForIdle()
+        assertEquals(Color.White, surface)
     }
 }

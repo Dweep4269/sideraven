@@ -9,34 +9,48 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
 /**
- * Fenix's toolbar beside a Sidebar: it takes the Sidebar's surface colour, so the
- * toolbar is part of the frame and only the page is the rounded card. Fenix's toolbars call this
- * from one `SIDERAVEN-HOOK` each, where they build their colour scheme.
+ * Fenix's toolbar beside a Sidebar: it takes the frame colour at the end it sits at (top or
+ * bottom of a Space's gradient), so the toolbar is part of the frame and only the page is the
+ * rounded card. Fenix's toolbars call this from one `SIDERAVEN-HOOK` each, where they build
+ * their colour scheme.
  */
 object SidebarToolbarColors {
     /**
-     * The scheme decision, apart from composition: [base] with [surface] when one is set.
-     * A transparent [base] surface (Fenix's wallpaper look) always wins, so the wallpaper shows
-     * through instead of a frame colour.
+     * The scheme decision, apart from composition: [base] with the frame colour at the toolbar's
+     * position ([bottom] true takes the frame's bottom colour) and the toolbar's surface
+     * containers lifted from that frame colour towards the on-surface tone so the page-origin pill
+     * and other raised pieces match the Space. A transparent [base] surface (Fenix's wallpaper
+     * look) always wins, so the wallpaper shows through instead of a frame colour.
      */
     internal fun toolbarScheme(
         base: ColorScheme,
-        surface: Int?,
+        frame: SidebarFrameColors?,
+        bottom: Boolean = false,
     ): ColorScheme {
         // Fenix's wallpaper look: a transparent base lets the wallpaper through, frame or not.
-        if (base.surface.alpha == 0f || surface == null) return base
-        return base.copy(surface = Color(surface))
+        if (base.surface.alpha == 0f || frame == null) return base
+        val surface = Color(if (bottom) frame.bottom else frame.top)
+        return base.copy(
+            surface = surface,
+            surfaceContainerLowest = surface,
+            surfaceContainerLow = lerp(surface, base.onSurface, 0.03f),
+            surfaceContainer = lerp(surface, base.onSurface, 0.06f),
+            surfaceContainerHigh = lerp(surface, base.onSurface, 0.10f),
+            surfaceContainerHighest = lerp(surface, base.onSurface, 0.14f),
+        )
     }
 
-    /** [base] with the Sidebar's surface, unless [customTab] (another app's tab has no Sidebar). */
+    /** [base] with the frame colour at the toolbar's position, unless [customTab] (another app's tab has no Sidebar). */
     @Composable
     fun scheme(
         base: ColorScheme,
         customTab: Boolean = false,
+        bottom: Boolean = false,
     ): ColorScheme {
-        val surface by SidebarGate.sidebarSurface.collectAsState()
-        return toolbarScheme(base, if (customTab) null else surface)
+        val frame by SidebarGate.sidebarFrame.collectAsState()
+        return toolbarScheme(base, if (customTab) null else frame, bottom)
     }
 }

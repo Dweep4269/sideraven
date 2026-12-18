@@ -11,6 +11,7 @@ import mozilla.components.browser.state.state.createTab
 import mozilla.components.browser.state.store.BrowserStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -20,6 +21,7 @@ class SpaceKeyboardTest {
     private val spaces = Spaces(InMemorySpacesRepository())
     private val store = BrowserStore(middleware = listOf(NewTabPositionMiddleware(), SpacesMiddleware { spaces }))
     private val animations = mutableListOf<Boolean>()
+    private var revealed = false
 
     private val handler =
         SidebarIntentHandler(
@@ -30,10 +32,18 @@ class SpaceKeyboardTest {
                 spaces.data.switchTarget(id, store.state.tabs)
             },
             setAnimateModeChanges = { animations += it },
+            setRevealed = { revealed = it },
         )
 
-    private fun state() =
-        store.state.toSidebarUiState(isPrivate = false, tier = SidebarTier.Tablet, screen = SidebarScreen.Browser, spaces = spaces.data)
+    private fun state(revealedInAutoHide: Boolean = false) =
+        store.state.toSidebarUiState(
+            isPrivate = false,
+            tier = SidebarTier.Tablet,
+            screen = SidebarScreen.Browser,
+            chosenMode = if (revealedInAutoHide) SidebarMode.AutoHide else null,
+            isRevealed = revealedInAutoHide && revealed,
+            spaces = spaces.data,
+        )
 
     private fun key(
         code: Int,
@@ -71,5 +81,17 @@ class SpaceKeyboardTest {
         handler.handle(SidebarIntent.SwitchSpace(spaces.data.spaces[1].id), state())
         assertEquals("Work", state().currentSpace?.name)
         assertEquals(listOf(false, true), animations)
+    }
+
+    @Test
+    fun `GIVEN a revealed Auto-Hide Sidebar WHEN the keyboard switches Space THEN it stays revealed`() {
+        val work = spaces.create("Work", "💼")
+        handler.handle(SidebarIntent.Reveal, state(revealedInAutoHide = true))
+        assertTrue(revealed)
+
+        handler.handle(SidebarIntent.KeyboardSwitchSpace(1), state(revealedInAutoHide = true))
+        assertEquals("Home", spaces.data.current.name)
+        assertEquals(true, spaces.data.current.id != work.id)
+        assertTrue(revealed)
     }
 }

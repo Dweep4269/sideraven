@@ -53,25 +53,22 @@ object SidebarToolbar {
                 SidebarGate.toolbarHidden.collect(follower::onChange)
             }
         }
-        roundPageAtToolbars(fragment, toolbars)
+        reportToolbarBounds(fragment, toolbars)
     }
 
-    /** The page's corners at the toolbar's edge, over Fenix's straight divider ([PageCornersDrawable]). */
-    private fun roundPageAtToolbars(
+    /**
+     * Reports the visible toolbar's bounds for the Search Pop-up. The floating toolbar sits over
+     * the page without a page-edge corner mask, so nothing paints around it.
+     */
+    private fun reportToolbarBounds(
         fragment: Fragment,
         toolbars: () -> List<View>,
     ) {
         val host = fragment.requireView()
         val owner = fragment.viewLifecycleOwner
-        val corners = PageCornersDrawable(host, toolbars, dividerPx = host.resources.displayMetrics.density)
-        corners.setBounds(0, 0, host.width, host.height)
-        host.overlay.add(corners)
-        val onLayout = View.OnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> corners.setBounds(0, 0, v.width, v.height) }
-        host.addOnLayoutChangeListener(onLayout)
         var reported: ToolbarSearch.ToolbarAt? = null
         val onPreDraw =
             ViewTreeObserver.OnPreDrawListener {
-                corners.refresh()
                 val now = toolbars().firstNotNullOfOrNull(::windowBounds)?.let { ToolbarSearch.ToolbarAt(it, host.rootView.height.toFloat()) }
                 if (now != reported) {
                     ToolbarSearch.forget(reported)
@@ -81,14 +78,11 @@ object SidebarToolbar {
                 true
             }
         host.viewTreeObserver.addOnPreDrawListener(onPreDraw)
-        owner.lifecycleScope.launch { SidebarGate.frameLook.collect { corners.look = it } }
         owner.lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onDestroy(owner: LifecycleOwner) {
                     ToolbarSearch.forget(reported)
                     host.viewTreeObserver.removeOnPreDrawListener(onPreDraw)
-                    host.removeOnLayoutChangeListener(onLayout)
-                    host.overlay.remove(corners)
                 }
             },
         )

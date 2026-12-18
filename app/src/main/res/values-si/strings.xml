@@ -53,8 +53,6 @@
   <string name="home_bookmarks_menu_item_remove">ඉවත් කරන්න</string>
   <!-- About content. %1$s is the name of the app (for example "Firefox"). -->
   <string name="about_content" tools:ignore="BrandUsage">මොසිල්ලා හරහා %1$s නිෂ්පාදනය කෙරේ.</string>
-  <!-- Private Browsing -->
-  <string name="private_browsing_common_myths">පෞද්ගලික පිරික්සීම පිළිබඳව සුලබ මිථ්‍යා</string>
   <!--
     True Private Browsing Mode
 
@@ -141,11 +139,7 @@
   <string name="recently_visited_menu_item_remove">ඉවත් කරන්න</string>
   <!-- Content description for the button which navigates the user to show all of their history. -->
   <string name="past_explorations_show_all_content_description_2">සියළු පසුගිය ගවේශණ පෙන්වන්න</string>
-  <!--
-    Browser Fragment
-
-    Content description (not visible, for screen readers etc.): Navigate backward (browsing history)
-  -->
+  <!-- Content description (not visible, for screen readers etc.): Navigate backward (browsing history) -->
   <string name="browser_menu_back">ආපසු</string>
   <!-- Content description (not visible, for screen readers etc.): Navigate forward (browsing history) -->
   <string name="browser_menu_forward">ඉදිරියට</string>
@@ -214,8 +208,6 @@
   <string name="browser_menu_sign_back_in_to_sync">සමමුහූර්තයට පිවිසෙන්න</string>
   <!-- Browser menu caption label for the "Sign back in to sync" browser menu item described in `browser_menu_sign_back_in_to_sync` when there is an error in syncing -->
   <string name="browser_menu_syncing_paused_caption">සමමුහූර්ත විරාමයකි</string>
-  <!-- Browser menu label that creates a private tab -->
-  <string name="browser_menu_new_private_tab">නව පෞද්. පටිත්ත</string>
   <!-- Browser menu label that navigates to the Password screen -->
   <string name="browser_menu_passwords">මුරපද</string>
   <!-- Content description (not visible, for screen readers etc.) for bottom sheet handlebar custom tab menu. -->
@@ -291,10 +283,6 @@
   <string name="onboarding_preferences_dialog_positive_button">අහවරයි</string>
   <!-- Terms of service onboarding title card label. 'Firefox' intentionally hardcoded here -->
   <string name="onboarding_welcome_to_firefox" tools:ignore="BrandUsage">ෆයර්ෆොක්ස් වෙත පිළිගනිමු</string>
-  <!-- Used as text for the link in onboarding_term_of_service_line_two. -->
-  <string name="onboarding_term_of_service_line_two_link_text">රහස්‍යතා දැන්වීම</string>
-  <!-- Used as text for the link in onboarding_term_of_service_line_three. -->
-  <string name="onboarding_term_of_service_line_three_link_text">කළමනාකරණය</string>
   <!--
     Search Widget
 
@@ -310,10 +298,8 @@
   <!--
     Preferences
 
-    Title for the settings page
+    Preference category for general settings
   -->
-  <string name="settings">සැකසුම්</string>
-  <!-- Preference category for general settings -->
   <string name="preferences_category_general">සාමාන්‍ය</string>
   <!-- Preference category for all links about Fenix -->
   <string name="preferences_category_about">පිළිබඳව</string>
@@ -819,8 +805,6 @@
   <string name="close_tab_title">%s පටිත්ත වසන්න</string>
   <!-- Content description (not visible, for screen readers etc.): Opens the open tabs menu when pressed -->
   <string name="open_tabs_menu">පටිති වට්ටෝරුව අරින්න</string>
-  <!-- Open tabs menu item to save tabs to collection -->
-  <string name="tabs_menu_save_to_collection1">එකතුව වෙත පටිති සුරකින්න</string>
   <!-- Text for the menu button to delete a collection -->
   <string name="collection_delete">එකතුව මකන්න</string>
   <!-- Text for the menu button to rename a collection -->
@@ -869,8 +853,6 @@
   <string name="webcompat_reporter_label_url">ඒ.ස.නි.</string>
   <!-- The error message of the URL text field when an invalid URL has been entered. -->
   <string name="webcompat_reporter_url_error_invalid">වලංගු ඒ.ස.නි. ලියන්න</string>
-  <!-- The button text for the cancel button to leave the Web Compat Reporter feature. -->
-  <string name="webcompat_reporter_cancel">අවලංගු</string>
   <!-- Broken site reason text for something else -->
   <string name="webcompat_reporter_reason_other">වෙනත් යමක්</string>
   <!--
@@ -1211,8 +1193,6 @@
   <string name="qr_scanner_dialog_invalid">ලිපිනය වලංගු නොවේ.</string>
   <!-- QR code scanner prompt dialog positive option when there is an error -->
   <string name="qr_scanner_dialog_invalid_ok">හරි</string>
-  <!-- Tab collection deletion prompt dialog message. %1$s is the collection name. -->
-  <string name="tab_collection_dialog_message">%1$s මකා දැමීමට වුවමනා ද?</string>
   <!-- Sample text for accessibility font size -->
   <string name="accessibility_text_size_sample_text_1">මෙය පෙළ නිදසුනකි. මෙම සැකසුම සමඟ ඔබ ප්‍රමාණය වැඩි හෝ අඩු කරන විට පෙළ දිස්වන ආකාරය පෙන්වීමට මෙහි තිබේ.</string>
   <!-- Summary for Accessibility Text Size Scaling Preference -->
@@ -1695,10 +1675,6 @@
   <string name="browser_menu_add_to_shortcuts">කෙටිමං වෙත දමන්න</string>
   <!-- Browser menu button that removes a shortcut from the home fragment -->
   <string name="browser_menu_remove_from_shortcuts">කෙටිමං වෙතින් ඉවත් කරන්න</string>
-  <!-- Positive action of a dialog asking to delete -->
-  <string name="dialog_delete_positive">මකන්න</string>
-  <!-- Negative action of a dialog asking to delete login -->
-  <string name="dialog_delete_negative">අවලංගු</string>
   <!-- The page title for editing a saved password. -->
   <string name="edit_2">මුරපදය සංස්කරණය</string>
   <!-- The page title for adding new password. -->

@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 
 /**
  * The frame's colours under a Space theme: a vertical gradient from [top] to [bottom]. The frame is
@@ -72,6 +73,36 @@ fun ColorScheme.pureBlack(): ColorScheme =
 
 /** The current Space theme's frame, or null for a plain surface (pure black, Private, or themes off). */
 val LocalFrameTint = staticCompositionLocalOf<FrameTint?> { null }
+
+/** Whether the Darkest (pure black) theme is on, for Sideraven pieces that need their own fallback. */
+val LocalPureBlack = staticCompositionLocalOf { false }
+
+/** How opaque the split group's backdrop overlay is over the Space-tinted Sidebar (20-30%). */
+const val SPLIT_GROUP_BACKDROP_ALPHA = 0.26f
+
+/** In the Darkest (pure black) theme a black overlay would vanish; a faint white lift still shows. */
+private const val SPLIT_GROUP_BACKDROP_PURE_BLACK_ALPHA = 0.08f
+
+/**
+ * The split group's backdrop colour (ticket 14): a rounded container behind the two linked tab
+ * rows, drawn as a translucent overlay over the Sidebar's own background (the Space-tinted frame,
+ * or the plain surface). On a dark background it is black at [SPLIT_GROUP_BACKDROP_ALPHA], so the
+ * Space colour behind shows through as a darker shade; on a light one it is white at the same
+ * opacity. The Darkest (pure black) theme lifts with a faint white so the group still shows against
+ * black; Private Mode uses the plain surface (dark overlay).
+ */
+fun splitGroupBackdropColor(
+    surface: Color,
+    spaceColour: Color?,
+    dark: Boolean,
+    isPrivate: Boolean = false,
+    pureBlack: Boolean = false,
+): Color {
+    if (pureBlack) return Color.White.copy(alpha = SPLIT_GROUP_BACKDROP_PURE_BLACK_ALPHA)
+    val background = spaceColour?.takeUnless { isPrivate }?.let { lerp(surface, it, 0.22f) } ?: surface
+    val light = !dark && background.luminance() >= 0.5f
+    return (if (light) Color.White else Color.Black).copy(alpha = SPLIT_GROUP_BACKDROP_ALPHA)
+}
 
 /**
  * How strongly a raised piece of the Sidebar (an Essential tile, the address bar, a selected row) stands

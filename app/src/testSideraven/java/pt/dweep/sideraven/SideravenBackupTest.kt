@@ -4,6 +4,8 @@
 
 package pt.dweep.sideraven
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -16,6 +18,7 @@ import org.junit.runner.RunWith
 import pt.dweep.sideraven.sync.InMemoryBlobStore
 import pt.dweep.sideraven.sync.ZenBlobs
 import pt.dweep.sideraven.sync.ZenOrigin
+import pt.dweep.sideraven.ui.menu.SideravenMenuOrderStore
 
 /** A backup file restores Spaces, Essentials and settings on a fresh install. */
 @RunWith(AndroidJUnit4::class)
@@ -102,6 +105,34 @@ class SideravenBackupTest {
         assertEquals(SideravenBackup.Result.TooNew, SideravenBackup.import(newer, spacesOf(spacesRepo), essentialsOf(InMemoryEssentialsRepository()), fresh))
         assertNull(spacesRepo.data.value)
         assertEquals(null, fresh.chosenMode.value)
+    }
+
+    private fun orderStore(name: String): SideravenMenuOrderStore {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("sideraven_backup_order_$name", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        return SideravenMenuOrderStore(prefs)
+    }
+
+    @Test
+    fun `WHEN a backup exports menu order THEN the order and section anchors round trip`() {
+        val sourceOrder = orderStore("source")
+        sourceOrder.save(listOf("first", "second"), listOf("section_a", "section_b"))
+        val text = SideravenBackup.export(spaces, essentials, source(), sourceOrder)
+
+        val freshOrder = orderStore("fresh")
+        val result =
+            SideravenBackup.import(
+                text,
+                spacesOf(InMemorySpacesRepository()),
+                essentialsOf(InMemoryEssentialsRepository()),
+                InMemorySidebarModeStore(),
+                freshOrder,
+            )
+
+        assertEquals(SideravenBackup.Result.Restored, result)
+        assertEquals(listOf("first", "second"), freshOrder.load())
+        assertEquals(listOf("section_a", "section_b"), freshOrder.loadSections())
     }
 
     @Test

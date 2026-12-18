@@ -13,16 +13,8 @@ import pt.dweep.sideraven.ui.DragSource
 import pt.dweep.sideraven.ui.DragZone
 import pt.dweep.sideraven.ui.SidebarDragState
 
-/** Device-test feedback: the page's rounded edge at the toolbar, and Pin vs Unpin while dragging. */
+/** Device-test feedback: Pin vs Unpin while dragging. */
 class PageEdgesTest {
-    @Test
-    fun `THEN a top toolbar's bottom is where the page starts, and a bottom toolbar's top where it ends`() {
-        assertEquals(listOf(PageEdge(56f, pageBelow = true)), pageEdges(1000, listOf(0f to 56f)))
-        assertEquals(listOf(PageEdge(944f, pageBelow = false)), pageEdges(1000, listOf(944f to 1000f)))
-        // A top toolbar scrolled half away still rounds the page where it now starts.
-        assertEquals(listOf(PageEdge(28f, pageBelow = true)), pageEdges(1000, listOf(-28f to 28f)))
-    }
-
     @Test
     fun `GIVEN an Essential is dragged and the Pin target sits over the Tab List THEN Unpin starts below Pin`() {
         val drag =

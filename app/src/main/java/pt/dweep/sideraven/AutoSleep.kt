@@ -25,7 +25,8 @@ object AutoSleep {
 
     /**
      * The tabs to put to sleep at [now]: unused (by Fenix's last access) for longer than [timer].
-     * Never the tab on screen, a tab playing sound or video, a private tab, or one already [sleeping].
+     * Never the tab on screen, a tab playing sound or video, a private tab, one already [sleeping],
+     * or one in [exempt] (the split panes, while a split is on — ticket 06).
      * Essential Tabs and Pinned Tabs' tabs sleep like any other.
      */
     fun due(
@@ -34,6 +35,7 @@ object AutoSleep {
         sleeping: Set<String>,
         timer: SleepTimer,
         now: Long,
+        exempt: Set<String> = emptySet(),
     ): List<String> {
         val minutes = timer.minutes ?: return emptyList()
         val before = now - minutes * 60_000L
@@ -41,6 +43,7 @@ object AutoSleep {
             .filter { tab ->
                 tab.id != selectedTabId &&
                     tab.id !in sleeping &&
+                    tab.id !in exempt &&
                     !tab.content.private &&
                     tab.mediaSessionState?.playbackState != MediaSession.PlaybackState.PLAYING &&
                     tab.lastAccess < before

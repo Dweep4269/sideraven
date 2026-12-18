@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import org.mozilla.fenix.R
 import pt.dweep.sideraven.SidebarSpace
+import pt.dweep.sideraven.isSplitPhone
 import pt.dweep.sideraven.theme.SideravenMotion
 import kotlin.math.roundToInt
 import mozilla.components.ui.icons.R as iconsR
@@ -259,7 +261,26 @@ internal fun BoxScope.SidebarDragLayer(
         }
     }
 
-    DragGhost(item, hovered, drag.pointer - layerOrigin, layerWidthPx = drag.tabList.width.takeIf { it > 0f })
+}
+
+/**
+ * The floating copy under the finger, in the Sidebar root's coordinates so it stays with the
+ * finger while the panel or reveal overlay tucks away (ticket 45). Drawn above the panel.
+ */
+@Composable
+internal fun BoxScope.SidebarDragGhostLayer(drag: SidebarDragState) {
+    val item = drag.item ?: return
+    val phoneTab = item.source == DragSource.Tab && isSplitPhone(LocalConfiguration.current.smallestScreenWidthDp)
+    var layerOrigin by remember { mutableStateOf(Offset.Zero) }
+    Box(Modifier.matchParentSize().onGloballyPositioned { layerOrigin = it.boundsInRoot().topLeft }) {
+        DragGhost(
+            item = item,
+            hovered = drag.hovered,
+            pointer = drag.pointer - layerOrigin,
+            layerWidthPx = drag.tabList.width.takeIf { it > 0f },
+            centerOnPointer = phoneTab,
+        )
+    }
 }
 
 /** A drop target drawn over the Sidebar while a drag is in progress. */
@@ -315,6 +336,7 @@ private fun DragGhost(
     hovered: DragZone?,
     pointer: Offset,
     layerWidthPx: Float?,
+    centerOnPointer: Boolean = false,
 ) {
     val density = LocalDensity.current
     val colors = MaterialTheme.colorScheme
@@ -333,9 +355,10 @@ private fun DragGhost(
     )
     val widthPx = with(density) { width.toPx() }
     val heightPx = with(density) { height.toPx() }
-    // Held where it was grabbed; as a tile over Essentials it centres under the finger.
+    // Held where it was grabbed; as a tile over Essentials, or dragging a tab to split on a phone,
+    // it centres under the finger so the ghost and snap zone follow the thumb (ticket 52).
     val anchor by androidx.compose.animation.core.animateOffsetAsState(
-        if (asTile) Offset.Zero else item.grabOffset,
+        if (asTile || centerOnPointer) Offset.Zero else item.grabOffset,
         motion.move(GHOST_MORPH_MS),
         label = "ghostAnchor",
     )

@@ -19,11 +19,14 @@ import org.mozilla.fenix.benchmark.utils.uri
  * Generates Sideraven's baseline profile (spec 0009): the code run while starting, opening tabs,
  * switching tabs and scrolling the Tab List gets compiled ahead of time.
  *
- * With the tablet connected and the release-style build installable:
+ * With the tablet connected, collect against the minified dev package so the release app is
+ * never installed, uninstalled or benchmarked (ticket 38):
  * ```
- * ./gradlew :benchmark:connectedForkReleaseAndroidTest \
+ * ./gradlew :benchmark:connectedForkDebugMinifiedAndroidTest \
  *   -Pandroid.testInstrumentationRunnerArguments.class=pt.dweep.sideraven.benchmark.SideravenBaselineProfileGenerator
  * ```
+ * `forkDebugMinified` bakes `sideravenPackage=app.sideraven.browser.debug`; the Kotlin fallback is
+ * also the dev package, so a command without the argument never targets the release app.
  * The profile lands under `benchmark/build/outputs/connected_android_test_additional_output/`;
  * copy its `*-baseline-prof.txt` to `app/src/main/baseline-prof.txt` and rebuild.
  */

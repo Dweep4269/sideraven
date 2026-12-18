@@ -14,6 +14,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 
 /** Ticket 53: open tabs on top of the Search Pop-up, and the Go-to row for address-like text. */
 @RunWith(AndroidJUnit4::class)
@@ -88,5 +89,11 @@ class SearchPopupTabsFirstTest {
         assertTrue("localhost:8080".isAddressLike())
         assertFalse("best chairs".isAddressLike())
         assertFalse("".isAddressLike())
+    }
+
+    @Test
+    fun `THEN opening and submitting searches use the current private browsing context`() {
+        assertTrue(SidebarSearch.opensInPrivate(BrowsingMode.Private))
+        assertFalse(SidebarSearch.opensInPrivate(BrowsingMode.Normal))
     }
 }

@@ -124,7 +124,7 @@ class SideravenTourSheet : DialogFragment() {
 
 @Composable
 internal fun SideravenTourContent(onClose: () -> Unit) {
-    val phone = LocalConfiguration.current.screenWidthDp < 600
+    val phone = LocalConfiguration.current.smallestScreenWidthDp < 600
     val pages = tourPages(phone)
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()

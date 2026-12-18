@@ -11,6 +11,18 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import mozilla.components.support.ktx.android.view.tryDisableEdgeToEdge
+import mozilla.components.support.ktx.android.view.tryEnableEnterEdgeToEdge
+
+/**
+ * Whether selecting another tab should run the browser's full-screen exit. Only when a video is
+ * actually full screen: exiting immersive mode re-shows the hidden system bars and the Full screen
+ * setting then hides them again — a flash on tablets whose bars are hidden.
+ */
+fun tabSwitchLeavesFullScreen(
+    sideravenFullScreen: Boolean,
+    featureFullScreen: Boolean,
+): Boolean = sideravenFullScreen || featureFullScreen
 
 /**
  * Full screen (Sideraven Settings): hides Android's status bar, or it and the navigation bar, in every
@@ -30,6 +42,9 @@ object SidebarFullScreen {
     /** Follows the setting in [activity] for as long as it lives. */
     fun follow(activity: Activity) {
         if (!SidebarGate.hostsSidebar(activity)) return
+        // Immersive mode is a tablet feature: on phones notches and gesture navigation make it
+        // hurt usability.
+        if (!SidebarTier.isTabletDevice(activity)) return
         val owner = activity as? LifecycleOwner ?: return
         owner.lifecycleScope.launch {
             PreferencesSidebarModeStore.get(activity).fullScreen.flow.collect { apply(activity, it) }
@@ -39,6 +54,7 @@ object SidebarFullScreen {
     /** Applies the stored setting again (after Fenix showed the bars). */
     fun reapply(activity: Activity?) {
         if (activity == null || !SidebarGate.hostsSidebar(activity)) return
+        if (!SidebarTier.isTabletDevice(activity)) return
         apply(activity, PreferencesSidebarModeStore.get(activity).fullScreen.value)
     }
 
@@ -50,8 +66,13 @@ object SidebarFullScreen {
         val hidden = hiddenBars(choice)
         controller.show(WindowInsetsCompat.Type.systemBars() and hidden.inv())
         if (hidden != 0) {
+            // Same edge-to-edge setup as Fenix's video fullscreen, so the page reaches the screen
+            // edge instead of leaving the hidden status bar's band blank.
+            activity.tryEnableEnterEdgeToEdge()
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(hidden)
+        } else {
+            activity.tryDisableEdgeToEdge()
         }
     }
 }

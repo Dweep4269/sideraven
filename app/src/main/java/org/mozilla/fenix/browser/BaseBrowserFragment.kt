@@ -68,6 +68,7 @@ import mozilla.components.browser.state.state.CustomTabSessionState
 import mozilla.components.browser.state.state.SessionState
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.state.content.DownloadState
+import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.thumbnails.BrowserThumbnails
 import mozilla.components.browser.thumbnails.facts.BrowserThumbnailsFacts
@@ -84,7 +85,7 @@ import mozilla.components.feature.accounts.push.SendTabUseCases
 import mozilla.components.feature.app.links.AppLinksFeature
 import mozilla.components.feature.app.links.RedirectDialogData
 import mozilla.components.feature.contextmenu.ContextMenuCandidate
-import mozilla.components.feature.contextmenu.ContextMenuFeature
+// SIDERAVEN-HOOK: the link long-press menu uses Sideraven's styled context menu (ticket 41).
 import mozilla.components.feature.downloads.CurrentDownloadState
 import mozilla.components.feature.downloads.DownloadsFeature
 import mozilla.components.feature.downloads.NegativeActionCallback
@@ -153,6 +154,7 @@ import mozilla.components.support.ktx.android.view.hideKeyboard
 import mozilla.components.support.ktx.kotlinx.coroutines.flow.ifAnyChanged
 import mozilla.components.support.locale.ActivityContextWrapper
 import mozilla.components.support.utils.DefaultDownloadFileUtils
+import mozilla.components.support.utils.ext.isLandscape
 import mozilla.components.support.utils.ext.pixelSizeFor
 import mozilla.components.ui.widgets.R as widgetsR
 import mozilla.components.ui.widgets.behavior.EngineViewClippingBehavior
@@ -177,6 +179,7 @@ import org.mozilla.fenix.biometricauthentication.AuthenticationStatus
 import org.mozilla.fenix.biometricauthentication.BiometricAuthenticationManager
 import org.mozilla.fenix.browser.applinks.AppLinksPromptFragment
 import org.mozilla.fenix.browser.browsingmode.BrowsingMode
+import org.mozilla.fenix.browser.browsingmode.BrowsingModeObserver
 import org.mozilla.fenix.browser.permissions.FenixSitePermissionLearnMoreUrlProvider
 import org.mozilla.fenix.browser.readermode.DefaultReaderModeController
 import org.mozilla.fenix.browser.readermode.ReaderModeController
@@ -186,6 +189,7 @@ import org.mozilla.fenix.browser.store.BrowserScreenMiddleware
 import org.mozilla.fenix.browser.store.BrowserScreenState
 import org.mozilla.fenix.browser.store.BrowserScreenStore
 import org.mozilla.fenix.browser.tabstrip.TabStrip
+import org.mozilla.fenix.browser.tabstrip.ext.handleTabStripLastTabClosed
 import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.FenixAutocompletePrompt
 import org.mozilla.fenix.components.FenixEmailMaskPrompt
@@ -194,6 +198,8 @@ import org.mozilla.fenix.components.FindInPageIntegration
 import org.mozilla.fenix.components.accounts.FxaWebChannelIntegration
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.components.appstate.AppAction.MessagingAction.MicrosurveyAction
+import org.mozilla.fenix.components.metrics.MetricsUtils
+import org.mozilla.fenix.components.metrics.toSearchAccessPoint
 import org.mozilla.fenix.components.share.ShareSource
 import org.mozilla.fenix.components.toolbar.BottomToolbarContainerIntegration
 import org.mozilla.fenix.components.toolbar.BottomToolbarContainerView
@@ -218,6 +224,7 @@ import org.mozilla.fenix.ext.getBottomToolbarHeight
 import org.mozilla.fenix.ext.getPreferenceKey
 import org.mozilla.fenix.ext.getTopToolbarHeight
 import org.mozilla.fenix.ext.hideToolbar
+import org.mozilla.fenix.ext.isMicrosurveyPromptVisible
 import org.mozilla.fenix.ext.isOnline
 import org.mozilla.fenix.ext.isToolbarAtBottom
 import org.mozilla.fenix.ext.nav
@@ -226,7 +233,6 @@ import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.runIfFragmentIsAttached
 import org.mozilla.fenix.ext.secure
 import org.mozilla.fenix.ext.tabClosedUndoMessage
-import org.mozilla.fenix.ext.updateMicrosurveyPromptForConfigurationChange
 import org.mozilla.fenix.messaging.FenixMessageSurfaceId
 import org.mozilla.fenix.messaging.MessagingFeature
 import org.mozilla.fenix.microsurvey.ui.MicrosurveyRequestPrompt
@@ -234,6 +240,7 @@ import org.mozilla.fenix.nimbus.FxNimbus
 import org.mozilla.fenix.pbmlock.BlackScreenOverlay
 import org.mozilla.fenix.pbmlock.NavigationOrigin
 import org.mozilla.fenix.pbmlock.observePrivateModeLock
+import org.mozilla.fenix.pdf.PdfToolsIntegration
 import org.mozilla.fenix.perf.MarkersFragmentLifecycleCallbacks
 import org.mozilla.fenix.search.awesomebar.AwesomeBarComposable
 import org.mozilla.fenix.settings.biometric.BiometricPromptFeature
@@ -241,6 +248,9 @@ import org.mozilla.fenix.settings.downloads.DownloadLocationManager
 import org.mozilla.fenix.snackbar.FenixSnackbarDelegate
 import org.mozilla.fenix.snackbar.SnackbarBinding
 import org.mozilla.fenix.tabgroups.TabGroupsStrip
+import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripAction
+import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripMiddleware
+import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripStore
 import org.mozilla.fenix.tabstray.ext.toDisplayTitle
 import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.theme.FirefoxTheme
@@ -306,8 +316,17 @@ abstract class BaseBrowserFragment :
     @VisibleForTesting internal val messagingFeatureMicrosurvey = ViewBoundFeatureWrapper<MessagingFeature>()
 
     private val sessionFeature = ViewBoundFeatureWrapper<SessionFeature>()
+
+    // SIDERAVEN-HOOK: Split View prototype (ticket 05).
+    private var splitController: pt.dweep.sideraven.SplitViewController? = null
+    // SIDERAVEN-HOOK-END
+    // SIDERAVEN-HOOK: Split View gates the main SessionFeature's rendering while the split pins the main view
+    private var splitGatedEngineView: pt.dweep.sideraven.GatedEngineView? = null
+    // SIDERAVEN-HOOK-END
     private val lastTabFeature = ViewBoundFeatureWrapper<LastTabFeature>()
-    private val contextMenuFeature = ViewBoundFeatureWrapper<ContextMenuFeature>()
+    // SIDERAVEN-HOOK: the link long-press menu uses Sideraven's styled context menu (ticket 41).
+    private val contextMenuFeature = ViewBoundFeatureWrapper<pt.dweep.sideraven.SideravenContextMenuFeature>()
+    // SIDERAVEN-HOOK-END
     private val downloadsFeature = ViewBoundFeatureWrapper<DownloadsFeature>()
     private val appLinksFeature = ViewBoundFeatureWrapper<AppLinksFeature>()
     private val shareResourceFeature = ViewBoundFeatureWrapper<ShareResourceFeature>()
@@ -316,6 +335,7 @@ abstract class BaseBrowserFragment :
 
     @VisibleForTesting internal val findInPageIntegration = ViewBoundFeatureWrapper<FindInPageIntegration>()
     private val toolbarsIntegration = ViewBoundFeatureWrapper<ToolbarsIntegration>()
+    private val pdfToolsIntegration = ViewBoundFeatureWrapper<PdfToolsIntegration>()
     private val bottomToolbarContainerIntegration = ViewBoundFeatureWrapper<BottomToolbarContainerIntegration>()
     private val sitePermissionsFeature = ViewBoundFeatureWrapper<SitePermissionsFeature>()
     private val fullScreenFeature = ViewBoundFeatureWrapper<FullScreenFeature>()
@@ -337,6 +357,7 @@ abstract class BaseBrowserFragment :
     private val snackbarBinding = ViewBoundFeatureWrapper<SnackbarBinding>()
     private val standardSnackbarErrorBinding = ViewBoundFeatureWrapper<StandardSnackbarErrorBinding>()
     private val ipProtectionWarningBinding = ViewBoundFeatureWrapper<IPProtectionWarningBinding>()
+    private val browsingModeObserver = ViewBoundFeatureWrapper<BrowsingModeObserver>()
 
     protected val summarizeToolbarCfrBinding = ViewBoundFeatureWrapper<SummarizeToolbarCFRBinding>()
 
@@ -443,9 +464,9 @@ abstract class BaseBrowserFragment :
                     fragmentManager = parentFragmentManager,
                     sessionId = customTabSessionId,
                     dialog = appLinksPromptDialog(),
-                    launchInApp = { requireComponents.settings.shouldOpenLinksInApp(customTabSessionId != null) },
+                    launchInApp = { _ -> requireComponents.settings.shouldOpenLinksInApp(customTabSessionId != null) },
                     loadUrlUseCase = requireComponents.useCases.sessionUseCases.loadUrl,
-                    shouldPrompt = { requireComponents.settings.shouldPromptOpenLinksInApp() },
+                    shouldPrompt = { _ -> requireComponents.settings.shouldPromptOpenLinksInApp() },
                     alwaysOpenCheckboxAction = {
                         requireComponents.settings.openLinksInExternalApp =
                             requireContext().getString(R.string.pref_key_open_links_in_apps_always)
@@ -470,10 +491,24 @@ abstract class BaseBrowserFragment :
             observeRestoreComplete(requireComponents.core.store, findNavController())
         }
 
-        observeTabSelection(
-            requireComponents.core.store,
-            isCustomTabSession = customTabSessionId != null,
+        browsingModeObserver.set(
+            feature =
+                BrowsingModeObserver(
+                    store = requireComponents.core.store,
+                    customTabSessionId = customTabSessionId,
+                    onSelectedTabChanged = { tab ->
+                        activity?.runOnUiThread { updateThemeForSession(tab) }
+                    },
+                ),
+            owner = viewLifecycleOwner,
+            view = view,
         )
+
+        observeTabSelection(requireComponents.core.store)
+
+        if (customTabSessionId == null) {
+            tabGroupsStripStore.dispatch(TabGroupsStripAction.InitializeDataObservation)
+        }
 
         observePrivateModeLock {
             findNavController()
@@ -604,7 +639,8 @@ abstract class BaseBrowserFragment :
 
         contextMenuFeature.set(
             feature =
-                ContextMenuFeature(
+                // SIDERAVEN-HOOK: the link long-press menu uses Sideraven's styled context menu (ticket 41).
+                pt.dweep.sideraven.sideravenContextMenuFeature(
                     fragmentManager = parentFragmentManager,
                     store = store,
                     candidates = getContextMenuCandidates(context, binding.dynamicSnackbarContainer),
@@ -616,6 +652,7 @@ abstract class BaseBrowserFragment :
                         state.isPrivateScreenLocked && state.mode.isPrivate
                     },
                 ),
+                // SIDERAVEN-HOOK-END
             owner = this,
             view = view,
         )
@@ -747,12 +784,12 @@ abstract class BaseBrowserFragment :
                         shouldWidthMatchParent = true,
                         positiveButtonBackgroundColor =
                             ThemeManager.resolveAttribute(
-                                R.attr.accent,
+                                materialR.attr.colorTertiary,
                                 context,
                             ),
                         positiveButtonTextColor =
                             ThemeManager.resolveAttribute(
-                                R.attr.textOnColorPrimary,
+                                materialR.attr.colorOnTertiary,
                                 context,
                             ),
                         positiveButtonRadius = pixelSizeFor(R.dimen.tab_corner_radius).toFloat(),
@@ -1209,18 +1246,71 @@ abstract class BaseBrowserFragment :
             view = view,
         )
 
+        // SIDERAVEN-HOOK: Split View gates the main SessionFeature's rendering while the split pins the main view
+        val gatedEngineView = pt.dweep.sideraven.GatedEngineView(binding.engineView)
+        splitGatedEngineView = gatedEngineView
         sessionFeature.set(
             feature =
                 SessionFeature(
                     requireComponents.core.store,
                     requireComponents.useCases.sessionUseCases.goBack,
                     requireComponents.useCases.sessionUseCases.goForward,
-                    binding.engineView,
+                    gatedEngineView,
                     customTabSessionId,
                 ),
             owner = this,
             view = view,
         )
+        // SIDERAVEN-HOOK-END
+
+        // SIDERAVEN-HOOK: Split View prototype (ticket 05) — two panes when the user splits.
+        if (customTabSessionId == null) {
+            splitController =
+                pt.dweep.sideraven.SplitViewController(
+                    context = requireContext(),
+                    store = requireComponents.core.store,
+                    engine = requireComponents.core.engine,
+                    engineView = binding.engineView,
+                    browserLayout = binding.browserLayout,
+                    swipeRefresh = binding.swipeRefresh,
+                    lifecycleOwner = viewLifecycleOwner,
+                    selectTab = { requireComponents.useCases.tabsUseCases.selectTab(it) },
+                    closeTab = { requireComponents.useCases.tabsUseCases.removeTab(it) },
+                    goBack = { requireComponents.useCases.sessionUseCases.goBack(it) },
+                    goForward = { requireComponents.useCases.sessionUseCases.goForward(it) },
+                    restoreEngineView = ::reinitializeEngineView,
+                    pauseMainSession = {
+                        splitGatedEngineView?.gated = true
+                        sessionFeature.get()?.stop()
+                    },
+                    resumeMainSession = {
+                        splitGatedEngineView?.gated = false
+                        sessionFeature.get()?.let { feature ->
+                            feature.stop()
+                            feature.start()
+                        }
+                    },
+                    activityContext = ActivityContextWrapper.getOriginalContext(requireActivity()),
+                    arrangeAddedPane = { tabId, afterPaneId ->
+                        // The Tab List is store order reversed: moving before the second pane in
+                        // the store puts the third pane's row under it in the list (and after un-split).
+                        val move = pt.dweep.sideraven.splitAddedPaneMove(tabId, afterPaneId)
+                        requireComponents.useCases.tabsUseCases.moveTabs(move.tabIds, move.targetTabId, move.placeAfter)
+                    },
+                    loadUrlInTab = { tabId, url ->
+                        requireComponents.useCases.sessionUseCases.loadUrl(url = url, sessionId = tabId)
+                    },
+                    onPaneClosed = { _, splitBefore ->
+                        // SIDERAVEN-HOOK: pane header/divider closes use the one tab-close undo prompt (12).
+                        pt.dweep.sideraven.TabCloseUndo.offer(
+                            message = requireContext().getString(R.string.sideraven_undo_pane_closed),
+                            splitBefore = splitBefore,
+                            onUndo = { requireComponents.useCases.tabsUseCases.undo.invoke() },
+                        )
+                    },
+                ).also { it.start() }
+        }
+        // SIDERAVEN-HOOK-END
 
         val isCoverEnabled = TabReloadCoverGating.isCoverEnabled(settings)
         val isScrollAwareEnabled = TabReloadCoverGating.isScrollAwareEnabled(settings)
@@ -1312,11 +1402,32 @@ abstract class BaseBrowserFragment :
                             requireComponents.useCases.searchUseCases.newTabSearch
                         }
 
+                    store.state.search.selectedOrDefaultSearchEngine(request.isPrivate)?.let { searchEngine ->
+                        MetricsUtils.recordSearchMetrics(
+                            engine = searchEngine,
+                            // The context menu offers no engine to choose, so this is always the default for the
+                            // current browsing mode.
+                            isDefault = true,
+                            searchAccessPoint = MetricsUtils.Source.CONTEXT,
+                            nimbusEventStore = requireComponents.nimbus.events,
+                        )
+                    }
+
+                    val accessPoint = MetricsUtils.Source.CONTEXT.toSearchAccessPoint()
                     if (parentSession is CustomTabSessionState) {
-                        useCase.invoke(request.query)
+                        useCase.invoke(
+                            searchTerms = request.query,
+                            source = SessionState.Source.Internal.None,
+                            accessPoint = accessPoint,
+                        )
                         requireActivity().startActivity(openInFenixIntent)
                     } else {
-                        useCase.invoke(request.query, parentSessionId = parentSession?.id)
+                        useCase.invoke(
+                            searchTerms = request.query,
+                            source = SessionState.Source.Internal.None,
+                            parentSessionId = parentSession?.id,
+                            accessPoint = accessPoint,
+                        )
                     }
                 },
             owner = this,
@@ -1353,6 +1464,7 @@ abstract class BaseBrowserFragment :
                     },
                     shouldShowDoNotAskAgainCheckBox = context.components.appStore.state.mode != BrowsingMode.Private,
                     store = store,
+                    coroutineScope = requireComponents.applicationScope,
                     shouldHide = {
                         // if the fragment is detached,
                         // returning true will hide the site permission prompt rather than crash
@@ -1445,7 +1557,7 @@ abstract class BaseBrowserFragment :
                 .collect { tab -> pipModeChanged(tab) }
         }
 
-        binding.swipeRefresh.isEnabled = shouldPullToRefreshBeEnabled(false)
+        binding.swipeRefresh.isEnabled = shouldPullToRefreshBeEnabled()
 
         if (binding.swipeRefresh.isEnabled) {
             val primaryTextColor = ThemeManager.resolveAttribute(materialR.attr.colorOnSurface, context)
@@ -1477,6 +1589,7 @@ abstract class BaseBrowserFragment :
                     store = requireComponents.core.store,
                     accountManager = requireComponents.backgroundServices.accountManager,
                     serverConfig = requireComponents.backgroundServices.serverConfig,
+                    fxaCapabilities = requireComponents.backgroundServices.fxaCapabilities,
                     activityRef = WeakReference(getActivity()),
                 ),
             owner = this,
@@ -1488,7 +1601,27 @@ abstract class BaseBrowserFragment :
             bottomToolbarHeight = bottomToolbarHeight,
         )
 
+        initPdfTools(context = context, rootView = view)
         initializeMicrosurveyFeature(context)
+    }
+
+    private fun initPdfTools(context: Context, rootView: View) {
+        val settings = context.components.settings
+        if (!settings.enablePdfTools) {
+            return
+        }
+
+        pdfToolsIntegration.set(
+            feature =
+                PdfToolsIntegration(
+                    container = binding.browserLayout,
+                    browserStore = context.components.core.store,
+                    isAddressBarAtBottom = settings.toolbarPosition == ToolbarPosition.BOTTOM,
+                    customTabSessionId = customTabSessionId,
+                ),
+            owner = this,
+            view = rootView,
+        )
     }
 
     private fun initializeBrowserToolbar(
@@ -1591,6 +1724,17 @@ abstract class BaseBrowserFragment :
         appStore: AppStore,
         settings: org.mozilla.fenix.utils.Settings,
     ): @Composable () -> Unit = {
+        val isSearchActive = appStore.observeAsComposableState { it.searchState.isSearchActive }.value
+        if (!isSearchActive) {
+            BrowserTabStripContent(appStore, settings)
+        }
+    }
+
+    @Composable
+    private fun BrowserTabStripContent(
+        appStore: AppStore,
+        settings: org.mozilla.fenix.utils.Settings,
+    ) {
         FirefoxTheme {
             TabStrip(
                 showTabCounterButton = false,
@@ -1610,8 +1754,17 @@ abstract class BaseBrowserFragment :
                     }
                 },
                 onLastTabClose = { isPrivate ->
-                    requireComponents.appStore.dispatch(AppAction.TabStripAction.UpdateLastTabClosed(isPrivate))
-                    findNavController().navigate(BrowserFragmentDirections.actionGlobalHome())
+                    handleTabStripLastTabClosed(
+                        isHomepageAsNewTabEnabled = settings.enableHomepageAsNewTab,
+                        isLastTabClosedPrivate = isPrivate,
+                        navigateFromId = R.id.browserFragment,
+                        appStore = requireComponents.appStore,
+                        browsingMode = requireComponents.appStore.state.mode,
+                        navController = findNavController(),
+                    ) {
+                        requireComponents.appStore.dispatch(AppAction.TabStripAction.UpdateLastTabClosed(isPrivate))
+                        findNavController().navigate(BrowserFragmentDirections.actionGlobalHome())
+                    }
                 },
                 onSelectedTabClick = {},
                 onCloseTabClick = { isPrivate ->
@@ -1622,7 +1775,19 @@ abstract class BaseBrowserFragment :
         }
     }
 
-    private fun buildTabGroupsStrip(): @Composable () -> Unit = { TabGroupsStrip() }
+    private val tabGroupsStripStore by lazy {
+        TabGroupsStripStore(
+            middleware =
+                listOf(
+                    TabGroupsStripMiddleware(
+                        tabDataCoordinator = requireComponents.tabDataCoordinator,
+                        scope = lifecycleScope,
+                    )
+                )
+        )
+    }
+
+    private fun buildTabGroupsStrip(): @Composable () -> Unit = { TabGroupsStrip(store = tabGroupsStripStore) }
 
     private fun buildAwesomeBar(
         activity: HomeActivity,
@@ -1677,18 +1842,15 @@ abstract class BaseBrowserFragment :
             isSandboxCustomTab = isSandboxCustomTab,
         )
 
+    // SIDERAVEN-HOOK: replace the stock undo snackbar with the shared Sideraven prompt (ticket 12).
     private fun showUndoSnackbar(message: String) {
-        viewLifecycleOwner.lifecycleScope.allowUndo(
-            binding.dynamicSnackbarContainer,
-            requireComponents.settings,
-            message,
-            requireContext().getString(R.string.snackbar_deleted_undo),
-            {
-                requireComponents.useCases.tabsUseCases.undo.invoke()
-            },
-            operation = {},
+        pt.dweep.sideraven.TabCloseUndo.offer(
+            message = message,
+            splitBefore = pt.dweep.sideraven.SplitView.group.value,
+            onUndo = { requireComponents.useCases.tabsUseCases.undo.invoke() },
         )
     }
+    // SIDERAVEN-HOOK-END
 
     private fun onAutocompleteBarShow() {
         removeBottomToolbarDivider()
@@ -1793,10 +1955,8 @@ abstract class BaseBrowserFragment :
     }
 
     @VisibleForTesting
-    internal fun shouldPullToRefreshBeEnabled(inFullScreen: Boolean): Boolean {
-        return FeatureFlags.PULL_TO_REFRESH_ENABLED &&
-            requireComponents.settings.isPullToRefreshEnabledInBrowser &&
-            !inFullScreen
+    internal fun shouldPullToRefreshBeEnabled(): Boolean {
+        return FeatureFlags.PULL_TO_REFRESH_ENABLED && requireComponents.settings.isPullToRefreshEnabledInBrowser
     }
 
     /**
@@ -1817,6 +1977,10 @@ abstract class BaseBrowserFragment :
         bottomToolbarHeight: Int,
     ) {
         val context = requireContext()
+
+        // SIDERAVEN-HOOK: while split drives the dynamic toolbar, its own per-pane clipping owns the engine views
+        if (pt.dweep.sideraven.SplitPanes.isDrivingToolbar()) return
+        // SIDERAVEN-HOOK-END
 
         if (isToolbarDynamic(context) && webAppToolbarShouldBeVisible) {
             getEngineView().setDynamicToolbarMaxHeight(topToolbarHeight + bottomToolbarHeight)
@@ -1866,7 +2030,7 @@ abstract class BaseBrowserFragment :
             val messagingFeature =
                 MessagingFeature(
                     appStore = requireComponents.appStore,
-                    surface = FenixMessageSurfaceId.MICROSURVEY,
+                    surfaces = listOf(FenixMessageSurfaceId.MICROSURVEY),
                 )
             messagingFeatureMicrosurvey.set(
                 feature = messagingFeature,
@@ -1967,20 +2131,22 @@ abstract class BaseBrowserFragment :
         browserToolbar.layout.elevation = 0.0f
     }
 
-    /** Listens for the microsurvey message and initializes the microsurvey prompt if one is available. */
+    /**
+     * Listens for the microsurvey message, initializes the microsurvey prompt if one is available, and updates the
+     * engine view insets when the prompt is shown or hidden.
+     */
     private fun listenForMicrosurveyMessage(context: Context) {
+        var wasMicrosurveyVisible = isMicrosurveyPromptVisible()
         binding.root.consumeFrom(context.components.appStore, viewLifecycleOwner) { state ->
             val isMicrosurveyVisible = state.microsurvey.current != null
-            if (isMicrosurveyVisible != context.components.settings.shouldShowMicrosurveyPrompt) {
-                context.components.settings.shouldShowMicrosurveyPrompt = isMicrosurveyVisible
-            }
             if (isMicrosurveyVisible && _bottomToolbarContainerView == null) {
                 initializeMicrosurveyPrompt()
+            } else if (isMicrosurveyVisible != wasMicrosurveyVisible) {
+                reinitializeEngineView()
             }
+            wasMicrosurveyVisible = isMicrosurveyVisible
         }
     }
-
-    private fun shouldShowMicrosurveyPrompt(context: Context) = context.components.settings.shouldShowMicrosurveyPrompt
 
     private fun isToolbarDynamic(context: Context) =
         !context.components.settings.shouldUseFixedTopToolbar && context.components.settings.isDynamicToolbarEnabled
@@ -2017,7 +2183,6 @@ abstract class BaseBrowserFragment :
     @VisibleForTesting
     internal fun observeTabSelection(
         store: BrowserStore,
-        isCustomTabSession: Boolean,
         mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
     ) {
         consumeFlow(store, mainDispatcher = mainDispatcher) { flow ->
@@ -2031,7 +2196,7 @@ abstract class BaseBrowserFragment :
                 .collect {
                     dismissDownloadDialogs()
                     dismissRenameDialog()
-                    handleTabSelected(it, isCustomTabSession)
+                    handleTabSelected(it)
                 }
         }
     }
@@ -2048,14 +2213,20 @@ abstract class BaseBrowserFragment :
         downloadDialog?.dismiss()
     }
 
-    private fun handleTabSelected(selectedTab: TabSessionState, isCustomTabSession: Boolean) {
-        if (!this.isRemoving && !isCustomTabSession) {
-            updateThemeForSession(selectedTab)
-        }
-
+    private fun handleTabSelected(selectedTab: TabSessionState) {
         if (browserInitialized) {
             view?.let {
-                fullScreenChanged(false)
+                // SIDERAVEN-HOOK: only leave full screen on a tab switch when a video is actually
+                // full screen — exiting immersive mode shows the hidden system bars for a moment.
+                if (
+                    pt.dweep.sideraven.tabSwitchLeavesFullScreen(
+                        sideravenFullScreen = pt.dweep.sideraven.SidebarGate.fullScreen.value,
+                        featureFullScreen = fullScreenFeature.get()?.isFullScreen == true,
+                    )
+                ) {
+                    fullScreenChanged(false)
+                }
+                // SIDERAVEN-HOOK-END
                 browserToolbar.expand()
 
                 @Suppress("DEPRECATION") it.announceForAccessibility(selectedTab.toDisplayTitle())
@@ -2120,6 +2291,9 @@ abstract class BaseBrowserFragment :
 
     @CallSuper
     override fun onBackPressed(): Boolean {
+        // SIDERAVEN-HOOK: Split View adjust overlay consumes Back to cancel
+        if (splitController?.dismissAdjustOverlay() == true) return true
+        // SIDERAVEN-HOOK-END
         return findInPageIntegration.onBackPressed() ||
             fullScreenFeature.onBackPressed() ||
             promptsFeature.onBackPressed() ||
@@ -2263,7 +2437,7 @@ abstract class BaseBrowserFragment :
     @VisibleForTesting
     internal fun updateThemeForSession(session: SessionState) {
         val sessionMode = BrowsingMode.fromBoolean(session.content.private)
-        (activity as HomeActivity).browsingModeManager.mode = sessionMode
+        (activity as HomeActivity?)?.browsingModeManager?.mode = sessionMode
     }
 
     /** A safe version of [getCurrentTab] that safely checks for context nullability. */
@@ -2305,6 +2479,8 @@ abstract class BaseBrowserFragment :
     internal fun fullScreenChanged(inFullScreen: Boolean) {
         val activity = activity ?: return
         if (inFullScreen) {
+            // SIDERAVEN-HOOK: the Sidebar and its frame step aside for fullscreen video.
+            pt.dweep.sideraven.SidebarGate.fullScreen.value = true
             // Close find in page bar if opened
             findInPageIntegration.onBackPressed()
 
@@ -2332,6 +2508,8 @@ abstract class BaseBrowserFragment :
             )
             // SIDERAVEN-HOOK: Sideraven's Full screen setting hides the bars again
             pt.dweep.sideraven.SidebarFullScreen.reapply(activity)
+            // SIDERAVEN-HOOK: the Sidebar and its frame return after fullscreen video.
+            pt.dweep.sideraven.SidebarGate.fullScreen.value = false
 
             (view as? SwipeGestureLayout)?.isSwipeEnabled = true
             (activity as? HomeActivity)?.let { homeActivity ->
@@ -2342,8 +2520,6 @@ abstract class BaseBrowserFragment :
             }
             collapseBrowserView()
         }
-
-        binding.swipeRefresh.isEnabled = shouldPullToRefreshBeEnabled(inFullScreen)
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -2397,12 +2573,16 @@ abstract class BaseBrowserFragment :
         reinitializeEngineView()
 
         // If the microsurvey feature is visible, we should update it's state.
-        if (shouldShowMicrosurveyPrompt(requireContext())) {
-            updateMicrosurveyPromptForConfigurationChange(
-                parent = binding.browserLayout,
-                bottomToolbarContainerView = _bottomToolbarContainerView?.toolbarContainerView,
-                reinitializeMicrosurveyPrompt = ::initializeMicrosurveyPrompt,
-            )
+        if (isMicrosurveyPromptVisible() && !requireContext().isLandscape()) {
+            // Already having a bottomContainer after switching back to portrait mode will happen when address bar
+            // is positioned at bottom and also as an edge case if configurationChange is called after onCreateView
+            // with the same orientation. Observed on a foldable emulator while going from single screen portrait
+            // mode to landscape tablet, back and forth.
+            _bottomToolbarContainerView?.toolbarContainerView?.let {
+                binding.browserLayout.removeView(it)
+            }
+
+            initializeMicrosurveyPrompt()
         }
 
         view?.let { setupIMEInsetsHandling(it) }
@@ -2438,6 +2618,12 @@ abstract class BaseBrowserFragment :
         breadcrumb(message = "onDestroyView()")
 
         binding.engineView.setActivityContext(null)
+        // SIDERAVEN-HOOK: Split View prototype (ticket 05) — restore the single pane first.
+        splitController?.stop()
+        splitController = null
+        splitGatedEngineView?.gated = false
+        splitGatedEngineView = null
+        // SIDERAVEN-HOOK-END
         requireContext().accessibilityManager.removeAccessibilityStateChangeListener(this)
 
         loginSelectBar = null
@@ -2573,7 +2759,10 @@ abstract class BaseBrowserFragment :
                         sessionId = customTabSessionId,
                         view = findInPageBar,
                         engineView = binding.engineView,
-                        findInPageHeight = requireComponents.settings.getBrowserToolbarHeight(requireContext()),
+                        // SIDERAVEN-HOOK: the floating toolbar's outer view includes its edge gaps
+                        findInPageHeight =
+                            requireComponents.settings.getBrowserToolbarHeight(requireContext()) +
+                                pt.dweep.sideraven.floatingToolbarExtraHeightPx(requireContext()),
                         toolbarsHideCallback = {
                             expandBrowserView()
                         },

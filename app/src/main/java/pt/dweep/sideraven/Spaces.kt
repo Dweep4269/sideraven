@@ -612,6 +612,32 @@ class Spaces(
         update { data -> data.copy(pinned = data.pinned.map { if (it.id == pinId) it.copy(customName = customName) else it }) }
     }
 
+    /**
+     * "Replace with current URL" or the Edit URL dialog: the Pinned Tab's address becomes
+     * [newUrl] (and its page title [title], when given). Refused when another pin in the same
+     * Space already uses [newUrl].
+     */
+    fun setPinUrl(
+        pinId: String,
+        newUrl: String,
+        title: String? = null,
+    ): Boolean {
+        val pin = data.pinned.firstOrNull { it.id == pinId } ?: return false
+        if (newUrl != pin.url && data.pinned.any { it.spaceId == pin.spaceId && it.url == newUrl }) return false
+        update { data ->
+            data.copy(
+                pinned = data.pinned.map {
+                    if (it.id != pinId) {
+                        it
+                    } else {
+                        it.copy(url = newUrl, title = title?.takeIf { value -> value.isNotBlank() } ?: it.title)
+                    }
+                },
+            )
+        }
+        return true
+    }
+
     fun linkPin(
         pinId: String,
         tabId: String,

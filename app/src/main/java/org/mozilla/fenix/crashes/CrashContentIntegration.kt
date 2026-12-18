@@ -105,6 +105,17 @@ class CrashContentIntegration(
                 .mapNotNull { state -> state.findTabOrCustomTabOrSelectedTab(customTabSessionId) }
                 .distinctUntilChangedBy { tab -> tab.engineState.crashed }
                 .collect { tab ->
+                    // SIDERAVEN-HOOK: split panes draw their own per-pane crash covers (tickets 24, 27).
+                    if (pt.dweep.sideraven.splitCrashBannerHidden(
+                            splitActive = pt.dweep.sideraven.SplitPanes.active != null,
+                            group = pt.dweep.sideraven.SplitView.group.value,
+                            state = browserStore.state,
+                        )
+                    ) {
+                        crashReporterView?.hide()
+                        return@collect
+                    }
+                    // SIDERAVEN-HOOK-END
                     if (tab.engineState.crashed) {
                         toolbar.expand()
 
@@ -133,6 +144,53 @@ class CrashContentIntegration(
                     }
                 }
         }
+
+        // SIDERAVEN-HOOK: react to split visibility/displayed changes so the global crash banner returns (ticket 27)
+        scope.launch {
+            var wasHiddenBySplit = false
+            kotlinx.coroutines.flow.combine(
+                pt.dweep.sideraven.SplitView.group,
+                browserStore.stateFlow,
+            ) { group, state ->
+                pt.dweep.sideraven.splitCrashBannerHidden(
+                    splitActive = pt.dweep.sideraven.SplitPanes.active != null,
+                    group = group,
+                    state = state,
+                )
+            }
+                .distinctUntilChangedBy { it }
+                .collect { hiddenBySplit ->
+                    if (hiddenBySplit) {
+                        wasHiddenBySplit = true
+                        crashReporterView?.hide()
+                        return@collect
+                    }
+                    if (!wasHiddenBySplit) return@collect
+                    wasHiddenBySplit = false
+                    val tab = browserStore.state.findTabOrCustomTabOrSelectedTab(customTabSessionId) ?: return@collect
+                    if (!tab.engineState.crashed) return@collect
+                    toolbar.expand()
+                    crashReporterView?.apply {
+                        val controller =
+                            CrashReporterController(
+                                sessionId = tab.id,
+                                currentNumberOfTabs =
+                                    if (tab.content.private) {
+                                        browserStore.state.privateTabs.size
+                                    } else {
+                                        browserStore.state.normalTabs.size
+                                    },
+                                components = components,
+                                settings = settings,
+                                navController = navController,
+                                appStore = appStore,
+                            )
+                        show(controller)
+                        updateVerticalMargins()
+                    }
+                }
+        }
+        // SIDERAVEN-HOOK-END
 
         scope.launch {
             appStore

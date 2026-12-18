@@ -28,6 +28,7 @@ import mozilla.components.feature.tabs.TabsUseCases
 import org.mozilla.fenix.HomeActivity
 import org.mozilla.fenix.R
 import org.mozilla.fenix.components.metrics.MetricsUtils
+import org.mozilla.fenix.browser.browsingmode.BrowsingMode
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.openToBrowser
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
@@ -231,6 +232,24 @@ object SidebarSearch {
         engine: SearchEngine? = null,
     ) = open(activity, text, request.newTab, engine, forceSearch = engine != null)
 
+    /**
+     * The Search Pop-up's website search row: open the site's own `?q=`/`?s=` search URL when the
+     * current page exposed one, otherwise search `site:<host> <text>` on the default engine.
+     */
+    fun submitWebsite(
+        activity: HomeActivity,
+        request: SearchRequest,
+        site: WebsiteSearchOption,
+        text: String,
+    ) {
+        val url = site.searchUrl(text)
+        if (url != null) {
+            open(activity, url, request.newTab)
+        } else {
+            open(activity, site.siteOperatorQuery(text), request.newTab, forceSearch = true)
+        }
+    }
+
     /** The search state for a picked engine or scope, as Fenix's search screen would set it. */
     private fun picked(
         activity: HomeActivity,
@@ -253,6 +272,9 @@ object SidebarSearch {
         return store.state
     }
 
+    /** Whether the pop-up's current context is private; every open/submit path uses this. */
+    internal fun opensInPrivate(mode: BrowsingMode): Boolean = mode.isPrivate
+
     private fun open(
         activity: HomeActivity,
         searchTermOrUrl: String,
@@ -266,7 +288,7 @@ object SidebarSearch {
         activity.components.useCases.fenixBrowserUseCases.loadUrlOrSearch(
             searchTermOrURL = searchTermOrUrl,
             newTab = newTab,
-            private = activity.browsingModeManager.mode.isPrivate,
+            private = opensInPrivate(activity.browsingModeManager.mode),
             forceSearch = forceSearch,
             searchEngine = engineFor(engine, activity.components.core.store.state.search),
             flags = flags,

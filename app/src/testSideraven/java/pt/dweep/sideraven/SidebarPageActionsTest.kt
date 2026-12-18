@@ -12,10 +12,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mozilla.fenix.R
+import org.mozilla.fenix.components.menu.MenuAccessPoint
 import org.robolectric.annotation.Config
 import pt.dweep.sideraven.theme.SideravenTheme
 import pt.dweep.sideraven.ui.SidebarContent
 import pt.dweep.sideraven.ui.SidebarTestTag
+import pt.dweep.sideraven.ui.menu.SideravenMenuAnchor
 
 /** Fenix's menu and site panel from the Sidebar Address Bar. */
 @RunWith(AndroidJUnit4::class)
@@ -62,5 +65,34 @@ class SidebarPageActionsTest {
         handler.handle(SidebarIntent.OpenSitePanel, page)
 
         assertEquals(listOf("menu:false", "menu:true", "site"), calls)
+    }
+
+    @Test
+    fun `THEN the Sidebar 3-dot navigates to the unified menu fragment with its bounds`() {
+        val anchor = SideravenMenuAnchor(left = 448, top = 1400, right = 544, bottom = 1496)
+        val directions = SidebarPageActions.menuDirections(MenuAccessPoint.Browser, anchor)
+
+        assertEquals(R.id.action_global_menuFragment, directions.actionId)
+        assertEquals(
+            org.mozilla.fenix.NavGraphDirections.actionGlobalMenuFragment(
+                accessPoint = MenuAccessPoint.Browser,
+                anchorLeft = 448,
+                anchorTop = 1400,
+                anchorRight = 544,
+                anchorBottom = 1496,
+            ),
+            directions,
+        )
+    }
+
+    @Test
+    fun `THEN a Home menu without an anchor falls back to the default rect values`() {
+        val directions = SidebarPageActions.menuDirections(MenuAccessPoint.Home, anchor = null)
+
+        assertEquals(R.id.action_global_menuFragment, directions.actionId)
+        assertEquals(
+            org.mozilla.fenix.NavGraphDirections.actionGlobalMenuFragment(accessPoint = MenuAccessPoint.Home),
+            directions,
+        )
     }
 }

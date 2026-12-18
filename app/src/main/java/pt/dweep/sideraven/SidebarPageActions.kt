@@ -6,6 +6,7 @@ package pt.dweep.sideraven
 
 import android.app.Activity
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavDirections
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,21 +22,39 @@ import org.mozilla.fenix.components.menu.MenuAccessPoint
 import org.mozilla.fenix.components.share.ShareSource
 import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.ext.components
+import pt.dweep.sideraven.ui.menu.SideravenMenuAnchor
+import pt.dweep.sideraven.ui.menu.SideravenMenuAnchors
 
 /**
  * In the Sidebar layout, what Fenix's hidden toolbar offered: its ⋮ menu and its site panel,
  * opened exactly as the toolbar opens them.
  */
 object SidebarPageActions {
-    /** Fenix's main menu, from the browser or the home screen. */
+    /** Fenix's main menu, from the browser or the home screen, in the Sideraven panel. */
     fun openMenu(
         activity: HomeActivity,
         onHome: Boolean,
     ) {
-        sidebarNavController(activity)?.navigate(
-            NavGraphDirections.actionGlobalMenuDialogFragment(accesspoint = if (onHome) MenuAccessPoint.Home else MenuAccessPoint.Browser),
-        )
+        val accessPoint = if (onHome) MenuAccessPoint.Home else MenuAccessPoint.Browser
+        val anchor =
+            SideravenMenuAnchors.sidebarAddressMenuButton(
+                SideravenMenuAnchors.windowKey(activity),
+            )
+        sidebarNavController(activity)?.navigate(menuDirections(accessPoint, anchor))
     }
+
+    /** The unified 3-dot menu route, with the invoking 3-dot button's window bounds when known. */
+    internal fun menuDirections(
+        accessPoint: MenuAccessPoint,
+        anchor: SideravenMenuAnchor?,
+    ): NavDirections =
+        NavGraphDirections.actionGlobalMenuFragment(
+            accessPoint = accessPoint,
+            anchorLeft = anchor?.left ?: -1,
+            anchorTop = anchor?.top ?: -1,
+            anchorRight = anchor?.right ?: -1,
+            anchorBottom = anchor?.bottom ?: -1,
+        )
 
     /** Fenix's synced-tabs page: the Tab Tray on the tabs open on the user's other devices. */
     fun openSyncedTabs(activity: Activity) {

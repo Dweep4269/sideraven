@@ -29,20 +29,33 @@ class ContextMenuSnackbarDelegate : SnackbarDelegate {
         withDismissAction: Boolean,
         listener: ((v: View) -> Unit)?,
     ) =
-        show(
-            snackBarParentView,
-            text = snackBarParentView.context.getString(text),
-            subText = subText,
-            subTextOverflow = subTextOverflow,
-            duration = duration,
-            action =
-                when (action != 0 && listener != null) {
-                    true -> snackBarParentView.context.getString(action)
-                    else -> null
-                },
-            withDismissAction = withDismissAction,
-            listener = listener,
-        )
+        // SIDERAVEN-HOOK: new-tab confirmations use the Sideraven notice prompt (ticket 42).
+        if (
+            pt.dweep.sideraven.SideravenNotice.offerContextMenuMessage(
+                context = snackBarParentView.context,
+                text = text,
+                action = action,
+                onAction = listener?.let { callback -> { callback(snackBarParentView) } },
+            )
+        ) {
+            Unit
+        } else {
+            show(
+                snackBarParentView,
+                text = snackBarParentView.context.getString(text),
+                subText = subText,
+                subTextOverflow = subTextOverflow,
+                duration = duration,
+                action =
+                    when (action != 0 && listener != null) {
+                        true -> snackBarParentView.context.getString(action)
+                        else -> null
+                    },
+                withDismissAction = withDismissAction,
+                listener = listener,
+            )
+        }
+        // SIDERAVEN-HOOK-END
 
     override fun show(
         snackBarParentView: View,

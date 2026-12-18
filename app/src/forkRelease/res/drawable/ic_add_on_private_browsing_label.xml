@@ -9,7 +9,7 @@
     android:viewportWidth="78.86"
     android:viewportHeight="78.86">
     <path
-        android:fillColor="?addOnPrivateBrowsingExteriorCircleBackground"
+        android:fillColor="?attr/colorIconPrivate"
         android:pathData="M39.43,0a39.43,39.43 0,1 1,0 78.86a39.43,39.43 0,1 1,0 -78.86z" />
     <group android:translateX="-10.24" android:translateY="-8.32">
         <path
