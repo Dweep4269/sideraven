@@ -12,9 +12,13 @@ echo "85435445a95c234340d05367a999a69d7b46701c" >> licenses/android-sdk-license
 if [ ! -e cmdline-tools ] ; then
     mkdir -p cmdline-tools
     pushd cmdline-tools
-    wget --quiet "$(curl -s https://developer.android.com/studio | grep -oP "https://dl.google.com/android/repository/commandlinetools-linux-[0-9]+_latest.zip")"
-    unzip commandlinetools-linux-*_latest.zip
+    # SIDERAVEN-HOOK: developer.android.com/studio no longer exposes the commandlinetools zip URL to grep; pin the official archive (release 2026-12-18)
+    cmdtools_url="https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip"
+    curl -fsSL "$cmdtools_url" -o cmdline-tools.zip || exit 1
+    unzip -q cmdline-tools.zip || exit 1
     mv cmdline-tools tools
+    rm -f cmdline-tools.zip
+    # SIDERAVEN-HOOK-END
     popd
 fi
 popd
