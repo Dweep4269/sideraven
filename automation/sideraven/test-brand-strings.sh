@@ -35,8 +35,10 @@ fr_account=$(git show HEAD:app/src/main/res/values-fr/strings.xml | grep -o '<st
 # Mozilla's data collection and marketing wording isn't claimed as Sideraven's.
 grep -q "Sideraven sends" "$english" && fail "a string says Sideraven sends data"
 grep -iq "Sideraven, and that you use it, with Mozilla" "$english" && fail "a marketing string claims Sideraven shares data"
-value "$english" "onboarding_term_of_service_line_three" | grep -q "Sideraven builds on Iceraven" || fail "the terms card's data line wasn't rewritten"
-value "$french" "onboarding_term_of_service_line_three" | grep -q "Sideraven builds on Iceraven" || fail "the French terms card's data line wasn't rewritten"
+for name in onboarding_redesign_tou_body_three nova_onboarding_tou_body_line_3; do
+  value "$english" "$name" | grep -q "Sideraven builds on Iceraven" || fail "the terms card's data line ($name) wasn't rewritten"
+  value "$french" "$name" | grep -q "Sideraven builds on Iceraven" || fail "the French terms card's data line ($name) wasn't rewritten"
+done
 value "$english" "about_content" | grep -q "It isn’t made by Mozilla" || fail "the About line still credits Mozilla as the maker"
 # Otherwise no "Firefox" left in strings Sideraven speaks in.
 left=$(grep -o '<string name="[a-z_0-9]*"[^>]*>[^<]*Firefox' "$english" | sed -E 's/<string name="([a-z_0-9]+)".*/\1/' \

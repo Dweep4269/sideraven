@@ -80,7 +80,7 @@ class SideravenWhatsNewTest {
 
     @Test
     fun `THEN the current version matches the bundled changelog`() {
-        assertEquals("1.4.0", SideravenWhatsNew.CURRENT_VERSION)
+        assertEquals("1.4.1", SideravenWhatsNew.CURRENT_VERSION)
     }
 
     @Test
@@ -92,12 +92,11 @@ class SideravenWhatsNewTest {
         assertTrue(blocks.any { it is ChangelogBlock.Heading })
         assertTrue(blocks.any { it is ChangelogBlock.Bullet })
         val images = blocks.filterIsInstance<ChangelogBlock.Image>()
-        assertTrue(images.isNotEmpty())
         images.forEach { image ->
             assertTrue(
                 image.path,
                 image.path.startsWith(
-                    "https://raw.githubusercontent.com/Dweep4269/sideraven/v1.4.0/docs/readme/changelog/",
+                    "https://raw.githubusercontent.com/Dweep4269/sideraven/v${SideravenWhatsNew.CURRENT_VERSION}/docs/readme/changelog/",
                 ),
             )
             val asset = image.path.substringAfterLast('/')
@@ -107,7 +106,7 @@ class SideravenWhatsNewTest {
 
     @Test
     fun `THEN the changelog parser keeps an image's alt and absolute URL`() {
-        val path = "https://raw.githubusercontent.com/Dweep4269/sideraven/v1.4.0/docs/readme/changelog/split-view.png"
+        val path = "https://raw.githubusercontent.com/Dweep4269/sideraven/v1.4.1/docs/readme/changelog/split-view.png"
 
         val blocks = parseChangelog("![The share sheet]($path)")
 

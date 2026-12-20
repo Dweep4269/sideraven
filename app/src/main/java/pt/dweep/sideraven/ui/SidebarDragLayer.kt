@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -49,12 +50,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.mozilla.fenix.R
 import pt.dweep.sideraven.SidebarSpace
@@ -272,14 +275,19 @@ internal fun BoxScope.SidebarDragGhostLayer(drag: SidebarDragState) {
     val item = drag.item ?: return
     val phoneTab = item.source == DragSource.Tab && isSplitPhone(LocalConfiguration.current.smallestScreenWidthDp)
     var layerOrigin by remember { mutableStateOf(Offset.Zero) }
-    Box(Modifier.matchParentSize().onGloballyPositioned { layerOrigin = it.boundsInRoot().topLeft }) {
-        DragGhost(
-            item = item,
-            hovered = drag.hovered,
-            pointer = drag.pointer - layerOrigin,
-            layerWidthPx = drag.tabList.width.takeIf { it > 0f },
-            centerOnPointer = phoneTab,
-        )
+    // The ghost lives in physical root coordinates. When the Sidebar docks on the right the panel
+    // mirrors via RTL; keep this layer LTR so Box's default TopStart placement and Modifier.offset
+    // do not reflect the finger position across the screen.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(Modifier.matchParentSize().onGloballyPositioned { layerOrigin = it.boundsInRoot().topLeft }) {
+            DragGhost(
+                item = item,
+                hovered = drag.hovered,
+                pointer = drag.pointer - layerOrigin,
+                layerWidthPx = drag.tabList.width.takeIf { it > 0f },
+                centerOnPointer = phoneTab,
+            )
+        }
     }
 }
 
