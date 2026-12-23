@@ -12,11 +12,12 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.ext.openToBrowser
 
-enum class BrowserShortcut { NextTab, PreviousTab, Back, Forward }
+enum class BrowserShortcut { NextTab, PreviousTab, CloseTab, Back, Forward }
 
 /** Browser operations kept separate from key decoding and tab eligibility. */
 data class BrowserKeyboardActions(
     val selectTab: (String) -> Unit = {},
+    val closeTab: (String) -> Unit = {},
     val goBack: (String) -> Unit = {},
     val goForward: (String) -> Unit = {},
     val showBrowser: () -> Unit = {},
@@ -34,6 +35,7 @@ object BrowserKeyboard {
         when {
             meta -> null
             ctrl && !alt && keyCode == KeyEvent.KEYCODE_TAB -> if (shift) BrowserShortcut.PreviousTab else BrowserShortcut.NextTab
+            ctrl && !alt && !shift && keyCode == KeyEvent.KEYCODE_W -> BrowserShortcut.CloseTab
             alt && !ctrl && !shift && keyCode == KeyEvent.KEYCODE_DPAD_LEFT -> BrowserShortcut.Back
             alt && !ctrl && !shift && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> BrowserShortcut.Forward
             else -> null
@@ -85,6 +87,11 @@ object BrowserKeyboard {
                 if (target != state.selectedTabId) actions.selectTab(target)
                 actions.showBrowser()
             }
+            BrowserShortcut.CloseTab -> {
+                val tab = state.tabs.firstOrNull { it.id == state.selectedTabId && it.content.private == isPrivate } ?: return
+                // The homepage tab is not a Tab List entry, so there is nothing to close.
+                if (!tab.content.url.equals(ABOUT_HOME_URL, ignoreCase = true)) actions.closeTab(tab.id)
+            }
             BrowserShortcut.Back, BrowserShortcut.Forward -> {
                 val tab = state.tabs.firstOrNull { it.id == state.selectedTabId && it.content.private == isPrivate } ?: return
                 if (command == BrowserShortcut.Back && tab.content.canGoBack) actions.goBack(tab.id)
@@ -107,27 +114,45 @@ object BrowserKeyboard {
         if (destination != R.id.browserFragment && destination != R.id.homeFragment) return false
         // Consume releases and held-key repeats, so they cannot also move focus or switch twice.
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return true
-        if (destination == R.id.homeFragment && (command == BrowserShortcut.Back || command == BrowserShortcut.Forward)) return true
+        // The selected tab is out of sight behind the home screen: only switching tabs applies there.
+        if (destination == R.id.homeFragment && command != BrowserShortcut.NextTab && command != BrowserShortcut.PreviousTab) return true
         val components = activity.components
         val state = components.core.store.state
         // The current Space still applies when a narrow window hides the Sidebar.
         val spaces = Spaces.get(activity)
+        val isPrivate = activity.browsingModeManager.mode.isPrivate
+        val essentialTabIds = Essentials.processLinks.value.values.toSet()
+        val pinnedTabIds = spaces.pinnedLinks.value.values.toSet()
         val ids =
             tabIdsFor(
                 state = state,
-                isPrivate = activity.browsingModeManager.mode.isPrivate,
+                isPrivate = isPrivate,
                 spaces = spaces.data,
-                essentialTabIds = Essentials.processLinks.value.values.toSet(),
+                essentialTabIds = essentialTabIds,
                 pinnedLinks = spaces.pinnedLinks.value,
             )
         perform(
             command = command,
             state = state,
-            isPrivate = activity.browsingModeManager.mode.isPrivate,
+            isPrivate = isPrivate,
             tabIds = ids,
             actions =
                 BrowserKeyboardActions(
                     selectTab = { components.useCases.tabsUseCases.selectTab(it) },
+                    closeTab = { tabId ->
+                        closeTabWithUndo(
+                            activity = activity,
+                            tabId = tabId,
+                            source =
+                                when (tabId) {
+                                    in essentialTabIds -> TabCloseSource.EssentialTab
+                                    in pinnedTabIds -> TabCloseSource.PinnedTab
+                                    else -> TabCloseSource.Tab
+                                },
+                            isPrivate = isPrivate,
+                            tabListEmptied = ids.none { it != tabId && it !in essentialTabIds && it !in pinnedTabIds },
+                        )
+                    },
                     goBack = { components.useCases.sessionUseCases.goBack(it) },
                     goForward = { components.useCases.sessionUseCases.goForward(it) },
                     showBrowser = { nav.openToBrowser() },

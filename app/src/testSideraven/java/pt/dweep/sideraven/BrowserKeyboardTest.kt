@@ -30,6 +30,28 @@ class BrowserKeyboardTest {
     }
 
     @Test
+    fun `Ctrl W closes the tab and other modifiers leave it alone`() {
+        assertEquals(BrowserShortcut.CloseTab, key(KeyEvent.KEYCODE_W, ctrl = true))
+        assertNull(key(KeyEvent.KEYCODE_W))
+        assertNull(key(KeyEvent.KEYCODE_W, ctrl = true, shift = true))
+        assertNull(key(KeyEvent.KEYCODE_W, ctrl = true, alt = true))
+        assertNull(key(KeyEvent.KEYCODE_W, ctrl = true, meta = true))
+    }
+
+    @Test
+    fun `closing only affects the selected tab of the current browsing mode, never the homepage`() {
+        val closed = mutableListOf<String>()
+        val actions = BrowserKeyboardActions(closeTab = { closed += it })
+        val tabs = listOf(createTab("https://a.example", id = "a"), createTab("https://b.example", id = "b"), createTab("about:home", id = "home"))
+        val state = BrowserState(tabs = tabs, selectedTabId = "a")
+        BrowserKeyboard.perform(BrowserShortcut.CloseTab, state, false, listOf("b", "a"), actions)
+        BrowserKeyboard.perform(BrowserShortcut.CloseTab, state, true, emptyList(), actions)
+        BrowserKeyboard.perform(BrowserShortcut.CloseTab, state.copy(selectedTabId = "home"), false, listOf("b", "a"), actions)
+        BrowserKeyboard.perform(BrowserShortcut.CloseTab, state.copy(selectedTabId = null), false, listOf("b", "a"), actions)
+        assertEquals(listOf("a"), closed)
+    }
+
+    @Test
     fun `Alt arrows navigate history while text selection and Space shortcuts remain untouched`() {
         assertEquals(BrowserShortcut.Back, key(KeyEvent.KEYCODE_DPAD_LEFT, alt = true))
         assertEquals(BrowserShortcut.Forward, key(KeyEvent.KEYCODE_DPAD_RIGHT, alt = true))
