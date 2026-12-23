@@ -40,4 +40,8 @@ class HomeActivityRootLinearLayout(context: Context, attrs: AttributeSet) : Line
         super.dispatchDraw(canvas)
         profiler?.addMarker(MEASURE_LAYOUT_DRAW_MARKER_NAME, profilerStartTime, "dispatchDraw (HomeActivity root)")
     }
+
+    // SIDERAVEN-HOOK: shortcuts come before the keyboard app, which can keep keys while a text field has focus
+    override fun dispatchKeyEventPreIme(event: android.view.KeyEvent): Boolean =
+        pt.dweep.sideraven.handleShortcutPreIme(context, event) || super.dispatchKeyEventPreIme(event)
 }
