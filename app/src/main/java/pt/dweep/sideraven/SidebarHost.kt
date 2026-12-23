@@ -710,22 +710,8 @@ private fun SidebarRoot(
                 openNewTab = { private -> openNewTab(activity, private) },
                 openSpaceHome = { openNewTab(activity, private = false, focus = false) },
                 closeTab = { tabId -> components.useCases.tabsUseCases.removeTab(tabId) },
-                onTabClosed = { _, wasLastTab ->
-                    if (wasLastTab && navController(activity)?.currentDestination?.id == R.id.browserFragment) {
-                        // An Essential Tab selected as the emptied Space's fallback is a real page:
-                        // stay on it instead of the homepage (ticket 49).
-                        val selected = components.core.store.state.selectedTabId
-                        val onEssential = selected != null && Essentials.processLinks.value.containsValue(selected)
-                        if (!onEssential) navController(activity)?.navigate(NavGraphDirections.actionGlobalHome())
-                    }
-                },
-                onCloseUndo = { info ->
-                    TabCloseUndo.offer(
-                        message = tabCloseUndoMessage(activity, info.source, info.count, info.isPrivate),
-                        splitBefore = info.splitBefore,
-                        onUndo = { components.useCases.tabsUseCases.undo.invoke() },
-                    )
-                },
+                onTabClosed = { _, wasLastTab -> if (wasLastTab) leaveEmptiedTabList(activity) },
+                onCloseUndo = { info -> offerTabCloseUndo(activity, info) },
                 setChosenMode = modeStore.chosenMode::set,
                 newTabBehaviour = { modeStore.newTabBehaviour.value },
                 setAddressBarLayout = modeStore.addressBarLayout::set,
@@ -1196,6 +1182,43 @@ private fun switchBrowsingMode(
     } else {
         openNewTab(activity, toPrivate)
     }
+}
+
+/** After the last Tab List tab closes, leaves the browser screen for the homepage. */
+private fun leaveEmptiedTabList(activity: HomeActivity) {
+    val nav = navController(activity) ?: return
+    if (nav.currentDestination?.id != R.id.browserFragment) return
+    // An Essential Tab selected as the emptied Space's fallback is a real page:
+    // stay on it instead of the homepage (ticket 49).
+    val selected = activity.components.core.store.state.selectedTabId
+    val onEssential = selected != null && Essentials.processLinks.value.containsValue(selected)
+    if (!onEssential) nav.navigate(NavGraphDirections.actionGlobalHome())
+}
+
+/** Offers the shared undo prompt for a tab close. */
+private fun offerTabCloseUndo(
+    activity: HomeActivity,
+    info: TabCloseUndoInfo,
+) {
+    TabCloseUndo.offer(
+        message = tabCloseUndoMessage(activity, info.source, info.count, info.isPrivate),
+        splitBefore = info.splitBefore,
+        onUndo = { activity.components.useCases.tabsUseCases.undo.invoke() },
+    )
+}
+
+/** Closes a tab as the Sidebar does, for callers that also work while the Sidebar is hidden. */
+internal fun closeTabWithUndo(
+    activity: HomeActivity,
+    tabId: String,
+    source: TabCloseSource,
+    isPrivate: Boolean,
+    tabListEmptied: Boolean,
+) {
+    val splitBefore = SplitView.group.value
+    activity.components.useCases.tabsUseCases.removeTab(tabId)
+    if (tabListEmptied) leaveEmptiedTabList(activity)
+    offerTabCloseUndo(activity, TabCloseUndoInfo(source = source, isPrivate = isPrivate, splitBefore = splitBefore))
 }
 
 /** Mirrors the Tab Strip's New Tab behaviour so both open tabs the same way. */

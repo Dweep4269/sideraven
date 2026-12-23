@@ -266,6 +266,7 @@ To see desktop tabs or send copies to desktop, also set `zen.spaces-sync.normal-
 - **Link menus and new-tab prompt:** long-press a link or image for actions in the same rounded panel as the Sidebar menus; opening a background tab shows a rounded prompt with a Switch button.
 - **Close all tabs** from the bottom of any tab's long-press menu, keeping pinned tabs and Essentials (with Undo).
 - `Ctrl+Tab` switches to the next open tab; `Ctrl+Shift+Tab` switches to the previous one, wrapping within the current Space and browsing mode.
+- `Ctrl+W` closes the current tab (with Undo).
 - `Alt+Left` and `Alt+Right` go back and forward in the current tab's history.
 - Swipe a tab toward the screen edge to close it.
 - Drag tabs to reorder them, or onto Essentials to pin them.
