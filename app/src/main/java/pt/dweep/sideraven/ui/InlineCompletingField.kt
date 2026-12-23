@@ -204,6 +204,9 @@ private const val TAIL_ALPHA = 0.40f
 /** A second keyboard request, this long after the first: the window's own focus settles first. */
 private const val IME_RETRY_MS = 120L
 
+/** The field's text inset at each side; its placeholder takes the same. */
+private val FieldTextInset = 8.dp
+
 /** The search field's border: primary when focused, readable outline when not (not the faint divider). */
 internal fun completingFieldBorderColor(
     focused: Boolean,
@@ -241,7 +244,7 @@ internal fun InlineCompletingField(
     var shownPreview by remember { mutableStateOf<String?>(null) }
     // The field's text inset and its full strip height, in the view's own pixels (the factory
     // runs outside composition).
-    val sidePadding = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val sidePadding = with(LocalDensity.current) { FieldTextInset.roundToPx() }
     val stripHeight = with(LocalDensity.current) { 56.dp.roundToPx() }
 
     Box(
@@ -269,6 +272,8 @@ internal fun InlineCompletingField(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        // Where the field puts its own text, so the cursor sits at the placeholder's start.
+                        modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = FieldTextInset),
                     )
                 }
                 AndroidView(
